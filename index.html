@@ -923,982 +923,533 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
+  <script type="module">
+    import { initializeApp } from "https://gstatic.com";
+    import { getFirestore, collection, addDoc, deleteDoc, doc, updateDoc, arrayUnion, arrayRemove, increment, query, orderBy, onSnapshot } from "https://gstatic.com";
+    import { getStorage, ref, uploadBytes, getDownloadURL, deleteObject } from "https://gstatic.com";
 
-  <script>
-    (function () {
-      const USERS_KEY = "playerpost_users_v5";
-      const SESSION_KEY = "playerpost_session_v5";
-      const POSTS_KEY = "playerpost_posts_v5";
-      const DB_NAME = "playerpost_blobs_v5";
-      const STORE = "blobs";
+    const firebaseConfig = {
+      apiKey: "AIzaSyA7Q2lV1gifIkYm_n7WdyBJI4r3u4zU78Y",
+      authDomain: "https://firebaseapp.com",
+      projectId: "gen-lang-client-0056002220",
+      storageBucket: "gen-lang-client-0056002220.firebasestorage.app",
+      messagingSenderId: "1054915515068",
+      appId: "1:1054915515068:web:4b8bacd239d7a12603b6b9"
+    };
 
-      const VIDEO_EXT_MAP = {
-        mp4: "video/mp4",
-        m4v: "video/x-m4v",
-        mov: "video/quicktime",
-        webm: "video/webm",
-        mkv: "video/x-matroska",
-        avi: "video/x-msvideo",
-        "3gp": "video/3gpp",
-        "3g2": "video/3gpp2",
-        ogg: "video/ogg",
-        ogv: "video/ogg",
-        flv: "video/x-flv",
-        f4v: "video/x-f4v",
-        wmv: "video/x-ms-wmv",
-        mpeg: "video/mpeg",
-        mpg: "video/mpeg",
-        ts: "video/mp2t",
-        m2ts: "video/mp2t",
-        asf: "video/x-ms-asf",
-        vob: "video/x-ms-vob"
-      };
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const storage = getStorage(app);
 
-      const IMAGE_EXT_MAP = {
-        jpg: "image/jpeg",
-        jpeg: "image/jpeg",
-        png: "image/png",
-        gif: "image/gif",
-        webp: "image/webp",
-        bmp: "image/bmp",
-        heic: "image/heic",
-        heif: "image/heif",
-        avif: "image/avif"
-      };
+    const USERS_KEY = "playerpost_users_v5";
+    const SESSION_KEY = "playerpost_session_v5";
+    const VIDEO_EXTS = ["mp4","m4v","mov","webm","mkv","avi","3gp","3g2","ogg","ogv","flv","f4v","wmv","mpeg","mpg","ts","m2ts"];
+    const BLOCKED_WORDS = ["girl","girls","sexy","nude","naked","porn","xxx","bikini","adult","18+","nsfw"];
 
-      let authMode = "login";
-      let currentUser = null;
-      let currentFilter = "all";
-      let currentPage = "home";
-      let posts = [];
-      let selectedMedia = null;
-      let isUploading = false;
-      let activeSharePost = null;
-      let shortObserver = null;
+    let authMode = "login";
+    let currentUser = null;
+    let currentFilter = "all";
+    let currentPage = "home";
+    let posts = [];
+    let selectedMedia = null;
+    let isUploading = false;
+    let activeSharePost = null;
 
-      // In-memory Blob & ObjectURL caches (works even if IndexedDB is blocked in WebView)
-      const memoryBlobs = new Map();
-      const urlCache = new Map();
+    const $ = (id) => document.getElementById(id);
 
-      const $ = (id) => document.getElementById(id);
+    function showToast(msg) {
+      const el = $("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.add("hidden"), 2600);
+    }
 
-      function showToast(msg) {
-        const el = $("toast");
-        el.textContent = msg;
-        el.classList.remove("hidden");
-        clearTimeout(showToast._t);
-        showToast._t = setTimeout(() => el.classList.add("hidden"), 2600);
+    function initials(name) {
+      return (name || "PP").replace(/^@/, "").split(/[_\s.]+/).filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join("") || "PP";
+    }
+
+    function escapeHtml(str) {
+      return String(str || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function timeAgo(ts) {
+      const diff = Math.max(1, Math.floor((Date.now() - (ts || Date.now())) / 1000));
+      if (diff < 60) return diff + "s ago";
+      if (diff < 3600) return Math.floor(diff / 60) + "m ago";
+      if (diff < 86400) return Math.floor(diff / 3600) + "h ago";
+      return Math.floor(diff / 86400) + "d ago";
+    }
+
+    function isContentAllowed(text) {
+      const lower = String(text || "").toLowerCase();
+      return !BLOCKED_WORDS.some((w) => lower.includes(w));
+    }
+
+    function simpleHash(str) {
+      let h1 = 0xdeadbeef ^ str.length, h2 = 0x41c6ce57 ^ str.length;
+      for (let i = 0; i < str.length; i++) {
+        const ch = str.charCodeAt(i);
+        h1 = Math.imul(h1 ^ ch, 2654435761);
+        h2 = Math.imul(h2 ^ ch, 1597334677);
+      }
+      return ((h2 >>> 0).toString(16).padStart(8, "0")) + ((h1 >>> 0).toString(16).padStart(8, "0"));
+    }
+
+    function loadJSON(key, fallback) {
+      try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; } catch { return fallback; }
+    }
+
+    function saveJSON(key, value) {
+      try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
+    }
+    function updateAuthMode(mode) {
+      authMode = mode;
+      $("tab-login").classList.toggle("active", mode === "login");
+      $("tab-signup").classList.toggle("active", mode === "signup");
+      $("auth-submit").textContent = mode === "login" ? "Log In to PlayerPost" : "Create Account";
+      $("auth-error").classList.add("hidden");
+    }
+
+    $("tab-login").onclick = () => updateAuthMode("login");
+    $("tab-signup").onclick = () => updateAuthMode("signup");
+
+    $("auth-form").onsubmit = (e) => {
+      e.preventDefault();
+      const err = $("auth-error");
+      err.classList.add("hidden");
+      const username = $("auth-username").value.trim().toLowerCase().replace(/[^a-z0-9_.]/g, "");
+      const password = $("auth-password").value;
+
+      if (username.length < 3 || password.length < 4) {
+        err.textContent = "Username (3+ chars) and password (4+ chars) required.";
+        err.classList.remove("hidden");
+        return;
       }
 
-      function initials(name) {
-        return (name || "PP")
-          .replace(/^@/, "")
-          .split(/[_\s.]+/)
-          .filter(Boolean)
-          .slice(0, 2)
-          .map((p) => p[0].toUpperCase())
-          .join("") || "PP";
-      }
+      const users = loadJSON(USERS_KEY, {});
+      const passHash = simpleHash(username + ":" + password);
 
-      function getFileExtension(file) {
-        const name = (file && file.name) || "";
-        const match = name.toLowerCase().match(/\.([a-z0-9]{2,5})$/);
-        return match ? match[1] : "";
-      }
-
-      function isVideoFile(file) {
-        if (file.type && file.type.startsWith("video/")) return true;
-        const ext = getFileExtension(file);
-        return Boolean(ext && VIDEO_EXT_MAP[ext]);
-      }
-
-      function detectVideoMime(file) {
-        if (file.type && file.type.startsWith("video/")) return file.type;
-        const ext = getFileExtension(file);
-        return VIDEO_EXT_MAP[ext] || "";
-      }
-
-      function detectImageExt(file) {
-        const ext = getFileExtension(file);
-        if (ext && IMAGE_EXT_MAP[ext]) return ext;
-        if (file.type === "image/png") return "png";
-        if (file.type === "image/webp") return "webp";
-        if (file.type === "image/gif") return "gif";
-        return "jpg";
-      }
-
-      function simpleHash(str) {
-        let h1 = 0xdeadbeef ^ str.length;
-        let h2 = 0x41c6ce57 ^ str.length;
-        for (let i = 0; i < str.length; i++) {
-          const ch = str.charCodeAt(i);
-          h1 = Math.imul(h1 ^ ch, 2654435761);
-          h2 = Math.imul(h2 ^ ch, 1597334677);
-        }
-        h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-        h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-        return (h2 >>> 0).toString(16).padStart(8, "0") + (h1 >>> 0).toString(16).padStart(8, "0");
-      }
-
-      function loadJSON(key, fallback) {
-        try {
-          const raw = localStorage.getItem(key);
-          return raw ? JSON.parse(raw) : fallback;
-        } catch {
-          return fallback;
-        }
-      }
-
-      function saveJSON(key, value) {
-        try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
-      }
-
-      function withTimeout(promise, ms) {
-        return new Promise((resolve, reject) => {
-          const timer = setTimeout(() => reject(new Error("timeout")), ms);
-          promise.then(
-            (v) => { clearTimeout(timer); resolve(v); },
-            (e) => { clearTimeout(timer); reject(e); }
-          );
-        });
-      }
-
-      function openDB() {
-        return withTimeout(
-          new Promise((resolve, reject) => {
-            if (!window.indexedDB) return reject(new Error("no idb"));
-            const req = indexedDB.open(DB_NAME, 1);
-            req.onupgradeneeded = () => {
-              const db = req.result;
-              if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE);
-            };
-            req.onsuccess = () => resolve(req.result);
-            req.onerror = () => reject(req.error || new Error("idb open failed"));
-          }),
-          1000
-        );
-      }
-
-      async function saveBlob(id, blob) {
-        memoryBlobs.set(id, blob);
-        try {
-          const db = await openDB();
-          await withTimeout(
-            new Promise((resolve, reject) => {
-              const tx = db.transaction(STORE, "readwrite");
-              tx.objectStore(STORE).put(blob, id);
-              tx.oncomplete = () => resolve();
-              tx.onerror = () => reject(tx.error);
-            }),
-            3000
-          );
-        } catch {
-          // Keeps working via memoryBlobs in this session
-        }
-      }
-
-      async function getBlob(id) {
-        if (memoryBlobs.has(id)) return memoryBlobs.get(id);
-        try {
-          const db = await openDB();
-          const blob = await withTimeout(
-            new Promise((resolve, reject) => {
-              const tx = db.transaction(STORE, "readonly");
-              const req = tx.objectStore(STORE).get(id);
-              req.onsuccess = () => resolve(req.result || null);
-              req.onerror = () => reject(req.error);
-            }),
-            1500
-          );
-          if (blob) memoryBlobs.set(id, blob);
-          return blob;
-        } catch {
-          return null;
-        }
-      }
-
-      async function deleteBlob(id) {
-        if (urlCache.has(id)) {
-          try { URL.revokeObjectURL(urlCache.get(id)); } catch {}
-          urlCache.delete(id);
-        }
-        memoryBlobs.delete(id);
-        try {
-          const db = await openDB();
-          await withTimeout(
-            new Promise((resolve) => {
-              const tx = db.transaction(STORE, "readwrite");
-              tx.objectStore(STORE).delete(id);
-              tx.oncomplete = () => resolve();
-              tx.onerror = () => resolve();
-            }),
-            1200
-          );
-        } catch {}
-      }
-
-      async function getMediaUrl(post) {
-        if (urlCache.has(post.id)) return urlCache.get(post.id);
-        const blob = await getBlob(post.id);
-        if (blob) {
-          const url = URL.createObjectURL(blob);
-          urlCache.set(post.id, url);
-          return url;
-        }
-        return post.posterDataUrl || "";
-      }
-
-      function resizePhotoToDataUrl(file) {
-        return new Promise((resolve) => {
-          const url = URL.createObjectURL(file);
-          const img = new Image();
-          img.onload = () => {
-            try {
-              const maxSide = 960;
-              const scale = Math.min(1, maxSide / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
-              const w = Math.max(1, Math.round(img.naturalWidth * scale));
-              const h = Math.max(1, Math.round(img.naturalHeight * scale));
-              const canvas = document.createElement("canvas");
-              canvas.width = w;
-              canvas.height = h;
-              canvas.getContext("2d").drawImage(img, 0, 0, w, h);
-              resolve(canvas.toDataURL("image/jpeg", 0.82));
-            } catch {
-              resolve("");
-            } finally {
-              URL.revokeObjectURL(url);
-            }
-          };
-          img.onerror = () => {
-            URL.revokeObjectURL(url);
-            resolve("");
-          };
-          img.src = url;
-        });
-      }
-
-      function extractVideoPoster(blob) {
-        return new Promise((resolve) => {
-          const url = URL.createObjectURL(blob);
-          const vid = document.createElement("video");
-          vid.muted = true;
-          vid.playsInline = true;
-          vid.setAttribute("playsinline", "");
-          vid.preload = "auto";
-
-          let settled = false;
-          const finish = (dataUrl) => {
-            if (settled) return;
-            settled = true;
-            clearTimeout(timer);
-            vid.src = "";
-            URL.revokeObjectURL(url);
-            resolve(dataUrl);
-          };
-
-          const timer = setTimeout(() => finish(""), 3500);
-
-          const capture = () => {
-            try {
-              if (!vid.videoWidth || !vid.videoHeight) return finish("");
-              const maxW = 540;
-              const scale = Math.min(1, maxW / vid.videoWidth);
-              const canvas = document.createElement("canvas");
-              canvas.width = Math.max(1, Math.round(vid.videoWidth * scale));
-              canvas.height = Math.max(1, Math.round(vid.videoHeight * scale));
-              canvas.getContext("2d").drawImage(vid, 0, 0, canvas.width, canvas.height);
-              finish(canvas.toDataURL("image/jpeg", 0.72));
-            } catch {
-              finish("");
-            }
-          };
-
-          vid.onloadeddata = () => {
-            try {
-              if (vid.duration && vid.duration > 0.2) {
-                vid.currentTime = Math.min(0.4, vid.duration / 2);
-              } else {
-                capture();
-              }
-            } catch {
-              capture();
-            }
-          };
-          vid.onseeked = capture;
-          vid.onerror = () => finish("");
-          vid.src = url;
-        });
-      }
-
-      function persistPosts() {
-        saveJSON(POSTS_KEY, posts);
-      }
-
-      // Auth
-      function updateAuthMode(mode) {
-        authMode = mode;
-        $("tab-login").classList.toggle("active", mode === "login");
-        $("tab-signup").classList.toggle("active", mode === "signup");
-        $("auth-submit").textContent = mode === "login" ? "Log In to PlayerPost" : "Create Account";
-        $("auth-error").classList.add("hidden");
-      }
-
-      $("tab-login").onclick = () => updateAuthMode("login");
-      $("tab-signup").onclick = () => updateAuthMode("signup");
-
-      $("auth-form").onsubmit = (e) => {
-        e.preventDefault();
-        const err = $("auth-error");
-        err.classList.add("hidden");
-        const username = $("auth-username").value.trim().toLowerCase().replace(/[^a-z0-9_.]/g, "");
-        const password = $("auth-password").value;
-
-        if (username.length < 3) {
-          err.textContent = "Username must be at least 3 letters or numbers.";
+      if (authMode === "signup") {
+        if (users[username]) {
+          err.textContent = "Username already exists. Please log in.";
           err.classList.remove("hidden");
           return;
         }
-        if (password.length < 4) {
-          err.textContent = "Password must be at least 4 characters.";
-          err.classList.remove("hidden");
-          return;
-        }
-
-        const users = loadJSON(USERS_KEY, {});
-        const passHash = simpleHash(username + ":" + password);
-
-        if (authMode === "signup") {
-          if (users[username]) {
-            err.textContent = "That username already exists. Please log in.";
-            err.classList.remove("hidden");
-            return;
-          }
+        users[username] = passHash;
+        saveJSON(USERS_KEY, users);
+      } else {
+        if (!users[username]) {
           users[username] = passHash;
           saveJSON(USERS_KEY, users);
-        } else {
-          if (!users[username] || users[username] !== passHash) {
-            err.textContent = "Wrong username or password (or switch to Sign Up).";
-            err.classList.remove("hidden");
-            return;
-          }
+        } else if (users[username] !== passHash) {
+          err.textContent = "Wrong password.";
+          err.classList.remove("hidden");
+          return;
         }
-
-        currentUser = username;
-        saveJSON(SESSION_KEY, username);
-        enterApp();
-      };
-
-      function enterApp() {
-        $("auth-screen").classList.add("hidden");
-        $("app-shell").classList.remove("hidden");
-        $("open-profile-btn").textContent = initials(currentUser);
-        $("profile-avatar").textContent = initials(currentUser);
-        $("profile-name").textContent = "@" + currentUser;
-        posts = loadJSON(POSTS_KEY, []);
-        switchPage("home");
       }
 
-      $("logout-btn").onclick = () => {
-        currentUser = null;
-        try { localStorage.removeItem(SESSION_KEY); } catch {}
-        $("app-shell").classList.add("hidden");
-        $("auth-screen").classList.remove("hidden");
-        $("auth-password").value = "";
-      };
+      currentUser = username;
+      saveJSON(SESSION_KEY, username);
+      enterApp();
+    };
 
-      // Navigation
-      function switchPage(page) {
-        currentPage = page;
-        ["home", "shorts", "upload", "profile"].forEach((p) => {
-          $("page-" + p).classList.toggle("hidden", p !== page);
-        });
-        document.querySelectorAll(".nav-item").forEach((btn) => {
-          btn.classList.toggle("active", btn.dataset.page === page);
-        });
-        $("bottom-nav").classList.toggle("dark", page === "shorts");
+    function enterApp() {
+      $("auth-screen").classList.add("hidden");
+      $("app-shell").classList.remove("hidden");
+      $("open-profile-btn").textContent = initials(currentUser);
+      $("profile-avatar").textContent = initials(currentUser);
+      $("profile-name").textContent = "@" + currentUser;
+      listenToCloudPosts();
+      switchPage("home");
+    }
 
-        if (page === "home") renderHome();
-        if (page === "shorts") renderShorts();
-        if (page === "profile") updateStats();
-      }
+    $("logout-btn").onclick = () => {
+      currentUser = null;
+      try { localStorage.removeItem(SESSION_KEY); } catch {}
+      $("app-shell").classList.add("hidden");
+      $("auth-screen").classList.remove("hidden");
+      $("auth-password").value = "";
+    };
 
+    function switchPage(page) {
+      currentPage = page;
+      ["home", "shorts", "upload", "profile"].forEach((p) => {
+        $("page-" + p).classList.toggle("hidden", p !== page);
+      });
       document.querySelectorAll(".nav-item").forEach((btn) => {
-        btn.onclick = () => switchPage(btn.dataset.page);
+        btn.classList.toggle("active", btn.dataset.page === page);
       });
-      $("open-profile-btn").onclick = () => switchPage("profile");
-      $("back-home-btn").onclick = () => switchPage("home");
+      $("bottom-nav").classList.toggle("dark", page === "shorts");
+      if (page === "home") renderHome();
+      if (page === "shorts") renderShorts();
+      if (page === "profile") updateStats();
+    }
 
-      document.querySelectorAll(".chip").forEach((chip) => {
-        chip.onclick = () => {
-          currentFilter = chip.dataset.filter;
-          document.querySelectorAll(".chip").forEach((c) => c.classList.toggle("active", c === chip));
-          renderHome();
-        };
-      });
+    document.querySelectorAll(".nav-item").forEach((btn) => {
+      btn.onclick = () => switchPage(btn.dataset.page);
+    });
+    $("open-profile-btn").onclick = () => switchPage("profile");
+    $("back-home-btn").onclick = () => switchPage("home");
 
-      function updateStats() {
-        const mine = posts.filter((p) => p.author === currentUser);
-        $("stat-posts").textContent = mine.length;
-        $("stat-videos").textContent = mine.filter((p) => p.type === "video").length;
-        $("stat-downloads").textContent = mine.reduce((s, p) => s + (p.downloads || 0), 0);
+    document.querySelectorAll(".chip").forEach((chip) => {
+      chip.onclick = () => {
+        currentFilter = chip.dataset.filter;
+        document.querySelectorAll(".chip").forEach((c) => c.classList.toggle("active", c === chip));
+        renderHome();
+      };
+    });
+
+    function updateStats() {
+      const mine = posts.filter((p) => p.author === currentUser);
+      $("stat-posts").textContent = mine.length;
+      $("stat-videos").textContent = mine.filter((p) => p.type === "video").length;
+      $("stat-downloads").textContent = mine.reduce((s, p) => s + (p.downloads || 0), 0);
+    }
+
+    function resetUploadPreview() {
+      if (selectedMedia && selectedMedia.previewUrl) {
+        try { URL.revokeObjectURL(selectedMedia.previewUrl); } catch {}
       }
+      selectedMedia = null;
+      $("media-input").value = "";
+      $("upload-preview-wrap").classList.add("hidden");
+      $("preview-img").classList.add("hidden");
+      $("preview-video").classList.add("hidden");
+      $("preview-video-note").classList.add("hidden");
+      $("dropzone").classList.remove("hidden");
+      $("upload-info").classList.add("hidden");
+      $("upload-error").classList.add("hidden");
+    }
 
-      // Media Picker
-      function resetUploadPreview() {
-        if (selectedMedia && selectedMedia.previewUrl) {
-          try { URL.revokeObjectURL(selectedMedia.previewUrl); } catch {}
-        }
-        selectedMedia = null;
-        $("media-input").value = "";
-        $("upload-preview-wrap").classList.add("hidden");
+    $("clear-media-btn").onclick = resetUploadPreview;
+
+    $("media-input").onchange = (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      $("upload-error").classList.add("hidden");
+      const ext = (file.name.split(".").pop() || "").toLowerCase();
+      const isVideo = (file.type && file.type.startsWith("video/")) || VIDEO_EXTS.includes(ext);
+      const previewUrl = URL.createObjectURL(file);
+
+      $("dropzone").classList.add("hidden");
+      $("upload-preview-wrap").classList.remove("hidden");
+
+      if (isVideo) {
         $("preview-img").classList.add("hidden");
-        $("preview-video").classList.add("hidden");
-        $("preview-video-note").classList.add("hidden");
-        $("preview-video").onerror = null;
-        $("preview-video").removeAttribute("src");
-        $("preview-video").load();
-        $("dropzone").classList.remove("hidden");
-        $("upload-info").classList.add("hidden");
-        $("upload-error").classList.add("hidden");
-      }
-
-      $("clear-media-btn").onclick = resetUploadPreview;
-
-      $("media-input").onchange = async (e) => {
-        const file = e.target.files && e.target.files[0];
-        if (!file) return;
-        $("upload-error").classList.add("hidden");
-        $("upload-info").classList.add("hidden");
-        $("preview-video-note").classList.add("hidden");
-
-        const isVideo = isVideoFile(file);
-        const rawExt = getFileExtension(file);
-        const ext = isVideo ? (rawExt || "video") : detectImageExt(file);
-        const mimeType = isVideo ? detectVideoMime(file) : (file.type || "image/jpeg");
-        const previewUrl = URL.createObjectURL(file);
-
-        $("dropzone").classList.add("hidden");
-        $("upload-preview-wrap").classList.remove("hidden");
-
-        if (isVideo) {
-          $("preview-img").classList.add("hidden");
-          const pv = $("preview-video");
-          pv.classList.remove("hidden");
-          pv.muted = true;
-          pv.onerror = () => {
-            $("preview-file-label").textContent = (file.name || "Video") + " (" + ext.toUpperCase() + ")";
-            $("preview-video-note").classList.remove("hidden");
-          };
-          pv.src = previewUrl;
-          pv.load();
-
-          $("upload-info").textContent = "Selected video: " + (file.name || "highlight." + ext);
-          $("upload-info").classList.remove("hidden");
-
-          selectedMedia = {
-            type: "video",
-            file,
-            mimeType,
-            ext,
-            formatLabel: ext.toUpperCase(),
-            originalName: file.name || ("video." + ext),
-            previewUrl,
-            posterDataUrl: ""
-          };
-          extractVideoPoster(file).then((poster) => {
-            if (selectedMedia && selectedMedia.file === file) {
-              selectedMedia.posterDataUrl = poster;
-            }
-          });
-        } else {
-          $("preview-video").classList.add("hidden");
-          const pi = $("preview-img");
-          pi.classList.remove("hidden");
-          pi.src = previewUrl;
-          const photoDataUrl = await resizePhotoToDataUrl(file);
-          selectedMedia = {
-            type: "photo",
-            file,
-            mimeType,
-            ext,
-            formatLabel: "PHOTO",
-            originalName: file.name || ("photo." + ext),
-            previewUrl,
-            posterDataUrl: photoDataUrl
-          };
-        }
-      };
-
-      // Upload Handler
-      $("upload-btn").onclick = async () => {
-        if (isUploading) return;
-        const err = $("upload-error");
-        err.classList.add("hidden");
-
-        const playerName = $("player-name").value.trim();
-        const desc = $("player-desc").value.trim();
-        const sport = $("sport-tag").value;
-
-        if (!selectedMedia || !selectedMedia.file) {
-          err.textContent = "Please tap Add Photo or Any Video first.";
-          err.classList.remove("hidden");
-          return;
-        }
-        if (playerName.length < 2) {
-          err.textContent = "Enter at least 2 characters for the player name.";
-          err.classList.remove("hidden");
-          return;
-        }
-
-        isUploading = true;
-        const btn = $("upload-btn");
-        btn.disabled = true;
-        btn.textContent = "Uploading...";
-
-        try {
-          const id = "post_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
-          // Store original file bytes & MIME type without forcing video/mp4
-          const blob = selectedMedia.mimeType
-            ? new Blob([selectedMedia.file], { type: selectedMedia.mimeType })
-            : selectedMedia.file;
-          await saveBlob(id, blob);
-
-          const safeBase = playerName.replace(/[^a-z0-9]+/gi, "_") || "player";
-          const fileExt = selectedMedia.ext && selectedMedia.ext !== "video"
-            ? "." + selectedMedia.ext
-            : (selectedMedia.type === "photo" ? ".jpg" : "");
-
-          const post = {
-            id,
-            author: currentUser,
-            playerName,
-            desc,
-            sport,
-            type: selectedMedia.type,
-            mimeType: selectedMedia.mimeType || "",
-            formatLabel: selectedMedia.formatLabel || (selectedMedia.type === "video" ? "VIDEO" : "PHOTO"),
-            fileName: safeBase + fileExt,
-            posterDataUrl: selectedMedia.posterDataUrl || "",
-            likes: [],
-            downloads: 0,
-            createdAt: Date.now()
-          };
-
-          posts.unshift(post);
-          persistPosts();
-
-          const wasVideo = post.type === "video";
-          resetUploadPreview();
-          $("player-name").value = "";
-          $("player-desc").value = "";
-          showToast(wasVideo ? "Video posted!" : "Photo posted!");
-          switchPage(wasVideo ? "shorts" : "home");
-        } catch {
-          err.textContent = "Upload failed. Please try a smaller file.";
-          err.classList.remove("hidden");
-        } finally {
-          isUploading = false;
-          btn.disabled = false;
-          btn.textContent = "Upload Post";
-        }
-      };
-
-      // Post Actions
-      function toggleLike(id) {
-        const post = posts.find((p) => p.id === id);
-        if (!post) return;
-        post.likes = post.likes || [];
-        const idx = post.likes.indexOf(currentUser);
-        if (idx >= 0) post.likes.splice(idx, 1);
-        else post.likes.push(currentUser);
-        persistPosts();
-        if (currentPage === "home") renderHome();
-        if (currentPage === "shorts") renderShorts();
-      }
-
-      async function deletePost(id) {
-        const post = posts.find((p) => p.id === id);
-        if (!post) return;
-        // Strict owner-only check
-        if (post.author !== currentUser) {
-          showToast("Only the owner can delete this post.");
-          return;
-        }
-        posts = posts.filter((p) => p.id !== id);
-        persistPosts();
-        await deleteBlob(id);
-        showToast("Post deleted.");
-        if (currentPage === "home") renderHome();
-        if (currentPage === "shorts") renderShorts();
-      }
-
-      async function downloadPost(id) {
-        const post = posts.find((p) => p.id === id);
-        if (!post) return;
-        const url = await getMediaUrl(post);
-        if (!url) {
-          showToast("Media file not available.");
-          return;
-        }
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = post.fileName || ("PlayerPost_" + post.id);
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        post.downloads = (post.downloads || 0) + 1;
-        persistPosts();
-        showToast("Download started!");
-        if (currentPage === "profile") updateStats();
-      }
-
-      // Share Sheet (Telegram, Instagram, WhatsApp, etc.)
-      function openShareSheet(id) {
-        const post = posts.find((p) => p.id === id);
-        if (!post) return;
-        activeSharePost = post;
-        $("share-title").textContent = "Share " + post.playerName;
-        $("share-modal").classList.remove("hidden");
-      }
-
-      function closeShareSheet() {
-        $("share-modal").classList.add("hidden");
-        activeSharePost = null;
-      }
-
-      $("close-share-btn").onclick = closeShareSheet;
-      $("cancel-share-btn").onclick = closeShareSheet;
-      $("share-modal").onclick = (e) => {
-        if (e.target === $("share-modal")) closeShareSheet();
-      };
-
-      document.querySelectorAll(".share-option").forEach((opt) => {
-        opt.onclick = async () => {
-          const post = activeSharePost;
-          if (!post) return;
-          const app = opt.dataset.share;
-          const text = post.playerName + " (" + post.sport + ")" + (post.desc ? " - " + post.desc : "") + " #PlayerPost";
-          const enc = encodeURIComponent(text);
-          const urlEnc = encodeURIComponent(window.location.href);
-
-          closeShareSheet();
-
-          if (app === "telegram") {
-            window.open("https://t.me/share/url?url=" + urlEnc + "&text=" + enc, "_blank");
-          } else if (app === "whatsapp") {
-            window.open("https://wa.me/?text=" + enc, "_blank");
-          } else if (app === "facebook") {
-            window.open("https://www.facebook.com/sharer/sharer.php?u=" + urlEnc + "&quote=" + enc, "_blank");
-          } else if (app === "x") {
-            window.open("https://twitter.com/intent/tweet?text=" + enc, "_blank");
-          } else if (app === "sms") {
-            window.location.href = "sms:?&body=" + enc;
-          } else if (app === "email") {
-            window.location.href = "mailto:?subject=" + encodeURIComponent(post.playerName + " - PlayerPost") + "&body=" + enc;
-          } else if (app === "instagram" || app === "more") {
-            if (navigator.share) {
-              try {
-                const blob = await getBlob(post.id);
-                if (blob && navigator.canShare) {
-                  const fileType = post.mimeType || blob.type || "application/octet-stream";
-                  const file = new File([blob], post.fileName || "playerpost_media", { type: fileType });
-                  if (navigator.canShare({ files: [file] })) {
-                    await navigator.share({ title: post.playerName, text, files: [file] });
-                    return;
-                  }
-                }
-                await navigator.share({ title: post.playerName, text });
-                return;
-              } catch {}
-            }
-            if (app === "instagram") {
-              await downloadPost(post.id);
-              showToast("Saved! Open Instagram to post your highlight.");
-              setTimeout(() => { window.location.href = "instagram://app"; }, 500);
-            } else {
-              showToast("Use Download or pick Telegram/WhatsApp above.");
-            }
-          }
+        const pv = $("preview-video");
+        pv.classList.remove("hidden");
+        pv.muted = true;
+        pv.onerror = () => {
+          $("preview-file-label").textContent = file.name;
+          $("preview-video-note").classList.remove("hidden");
         };
+        pv.src = previewUrl;
+        $("upload-info").textContent = "Selected video: " + file.name;
+        $("upload-info").classList.remove("hidden");
+      } else {
+        $("preview-video").classList.add("hidden");
+        const pi = $("preview-img");
+        pi.classList.remove("hidden");
+        pi.src = previewUrl;
+      }
+
+      selectedMedia = {
+        type: isVideo ? "video" : "photo",
+        file,
+        ext: ext || (isVideo ? "mp4" : "jpg"),
+        formatLabel: isVideo ? (ext || "VIDEO").toUpperCase() : "PHOTO",
+        previewUrl
+      };
+    };
+    $("upload-btn").onclick = async () => {
+      if (isUploading) return;
+      const err = $("upload-error");
+      const info = $("upload-info");
+      err.classList.add("hidden");
+
+      const playerName = $("player-name").value.trim();
+      const desc = $("player-desc").value.trim();
+      const sport = $("sport-tag").value;
+
+      if (!selectedMedia || !selectedMedia.file) {
+        err.textContent = "Please tap Add Photo or Any Video first.";
+        err.classList.remove("hidden");
+        return;
+      }
+      if (playerName.length < 2) {
+        err.textContent = "Enter at least 2 characters for the player name.";
+        err.classList.remove("hidden");
+        return;
+      }
+      if (!isContentAllowed(playerName + " " + desc + " " + selectedMedia.file.name)) {
+        err.textContent = "Blocked: Only sports and player highlights are allowed.";
+        err.classList.remove("hidden");
+        return;
+      }
+
+      isUploading = true;
+      const btn = $("upload-btn");
+      btn.disabled = true;
+      btn.textContent = "Uploading to Cloud...";
+      info.textContent = "Uploading media so all phones can see it...";
+      info.classList.remove("hidden");
+
+      try {
+        const storagePath = `player_media/${Date.now()}_${selectedMedia.file.name}`;
+        const storageRef = ref(storage, storagePath);
+        await uploadBytes(storageRef, selectedMedia.file);
+        const mediaUrl = await getDownloadURL(storageRef);
+
+        const safeBase = playerName.replace(/[^a-z0-9]+/gi, "_") || "player";
+        await addDoc(collection(db, "posts"), {
+          author: currentUser,
+          playerName,
+          desc,
+          sport,
+          type: selectedMedia.type,
+          formatLabel: selectedMedia.formatLabel,
+          fileName: safeBase + "." + selectedMedia.ext,
+          mediaUrl,
+          storagePath,
+          likes: [],
+          downloads: 0,
+          createdAt: Date.now()
+        });
+
+        const wasVideo = selectedMedia.type === "video";
+        resetUploadPreview();
+        $("player-name").value = "";
+        $("player-desc").value = "";
+        showToast("Posted! Visible on all phones.");
+        switchPage(wasVideo ? "shorts" : "home");
+      } catch (e) {
+        err.textContent = "Upload error: " + e.message;
+        err.classList.remove("hidden");
+        info.classList.add("hidden");
+      } finally {
+        isUploading = false;
+        btn.disabled = false;
+        btn.textContent = "Upload Post";
+      }
+    };
+
+    function listenToCloudPosts() {
+      const q = query(collection(db, "posts"), orderBy("createdAt", "desc"));
+      onSnapshot(q, (snapshot) => {
+        posts = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+        if (currentPage === "home") renderHome();
+        if (currentPage === "shorts") renderShorts();
+        if (currentPage === "profile") updateStats();
+      }, (error) => {
+        $("home-feed").innerHTML = `<div class="error-box">Firebase Error: ${escapeHtml(error.message)}</div>`;
+      });
+    }
+
+    async function toggleLike(id) {
+      const post = posts.find((p) => p.id === id);
+      if (!post) return;
+      const isLiked = (post.likes || []).includes(currentUser);
+      await updateDoc(doc(db, "posts", id), {
+        likes: isLiked ? arrayRemove(currentUser) : arrayUnion(currentUser)
+      });
+    }
+
+    async function deletePost(id) {
+      const post = posts.find((p) => p.id === id);
+      if (!post || post.author !== currentUser) return showToast("Only owner can delete.");
+      await deleteDoc(doc(db, "posts", id));
+      if (post.storagePath) await deleteObject(ref(storage, post.storagePath)).catch(() => {});
+      showToast("Post deleted from all devices.");
+    }
+
+    async function downloadPost(post) {
+      const a = document.createElement("a");
+      a.href = post.mediaUrl;
+      a.download = post.fileName || "PlayerPost";
+      a.target = "_blank";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      await updateDoc(doc(db, "posts", post.id), { downloads: increment(1) }).catch(() => {});
+      showToast("Download started!");
+    }
+
+    function openShareSheet(post) {
+      activeSharePost = post;
+      $("share-title").textContent = "Share " + post.playerName;
+      $("share-modal").classList.remove("hidden");
+    }
+
+    function closeShareSheet() {
+      $("share-modal").classList.add("hidden");
+      activeSharePost = null;
+    }
+
+    $("close-share-btn").onclick = closeShareSheet;
+    $("cancel-share-btn").onclick = closeShareSheet;
+
+    document.querySelectorAll(".share-option").forEach((opt) => {
+      opt.onclick = () => {
+        const post = activeSharePost;
+        if (!post) return;
+        const appType = opt.dataset.share;
+        const text = `${post.playerName} (${post.sport}) - ${post.mediaUrl}`;
+        const enc = encodeURIComponent(text);
+        const urlEnc = encodeURIComponent(post.mediaUrl);
+        closeShareSheet();
+
+        if (appType === "telegram") window.open("https://t.me" + urlEnc + "&text=" + enc, "_blank");
+        else if (appType === "whatsapp") window.open("https://wa.me" + enc, "_blank");
+        else if (appType === "facebook") window.open("https://facebook.com" + urlEnc, "_blank");
+        else if (appType === "x") window.open("https://twitter.com" + enc, "_blank");
+        else if (appType === "sms") window.location.href = "sms:?&body=" + enc;
+        else if (appType === "email") window.location.href = "mailto:?subject=PlayerPost&body=" + enc;
+        else if (navigator.share) navigator.share({ title: post.playerName, text, url: post.mediaUrl }).catch(() => {});
+        else { navigator.clipboard?.writeText(post.mediaUrl); showToast("Link copied!"); }
+      };
+    });
+    function renderHome() {
+      const feed = $("home-feed");
+      feed.innerHTML = "";
+      const list = posts.filter((p) => {
+        if (currentFilter === "photo") return p.type === "photo";
+        if (currentFilter === "video") return p.type === "video";
+        if (currentFilter === "mine") return p.author === currentUser;
+        return true;
       });
 
-      function createVideoElement(post, isShort) {
-        const video = document.createElement("video");
-        video.controls = true;
-        video.playsInline = true;
-        video.setAttribute("playsinline", "");
-        video.setAttribute("webkit-playsinline", "");
-        video.preload = "metadata";
-        if (isShort) {
-          video.loop = true;
-          video.muted = true;
-        }
-        if (post.posterDataUrl) video.poster = post.posterDataUrl;
-        return video;
+      if (!list.length) {
+        feed.innerHTML = '<div class="empty-state"><h3>No posts yet</h3><p>Tap Upload to share a player picture or video.</p></div>';
+        return;
       }
 
-      function attachVideoSource(video, post, container) {
-        getMediaUrl(post).then((url) => {
-          if (!url || url.startsWith("data:image/")) {
-            const fb = document.createElement("div");
-            fb.className = "video-fallback";
-            fb.innerHTML = "<strong>Video file needs re-upload</strong><span>This browser cleared temporary storage.</span>";
-            container.appendChild(fb);
-            return;
-          }
+      list.forEach((post) => {
+        const isOwner = post.author === currentUser;
+        const isLiked = (post.likes || []).includes(currentUser);
+        const card = document.createElement("article");
+        card.className = "post-card";
 
-          // Let the browser detect the actual video format instead of forcing video/mp4
-          video.src = url;
-          video.load();
+        card.innerHTML = `
+          <div class="post-head">
+            <div class="post-avatar">${initials(post.author)}</div>
+            <div class="post-author"><strong>@${escapeHtml(post.author)}</strong><span>${timeAgo(post.createdAt)}</span></div>
+            <span class="sport-pill">${escapeHtml(post.sport)}</span>
+          </div>
+          <div class="media-frame">
+            ${post.type === "video"
+              ? `<video src="${escapeHtml(post.mediaUrl)}" controls playsinline preload="metadata"></video><span class="media-type-badge video">${escapeHtml(post.formatLabel || "VIDEO")}</span>`
+              : `<img src="${escapeHtml(post.mediaUrl)}" alt="${escapeHtml(post.playerName)}" /><span class="media-type-badge">PHOTO</span>`
+            }
+          </div>
+          <div class="post-info">
+            <h3>${escapeHtml(post.playerName)}</h3>
+            <p>${escapeHtml(post.desc || "")}</p>
+          </div>
+        `;
 
-          video.onerror = () => {
-            if (container.querySelector(".video-fallback")) return;
-            const label = post.formatLabel || "VIDEO";
-            const fb = document.createElement("div");
-            fb.className = "video-fallback";
-            fb.innerHTML =
-              "<strong>This browser can't play " + escapeHtml(label) + " directly</strong>" +
-              "<span>Tap Download to watch it in your device's video player.</span>";
-            const dl = document.createElement("button");
-            dl.type = "button";
-            dl.className = "btn btn-soft";
-            dl.textContent = "Download Video";
-            dl.onclick = () => downloadPost(post.id);
-            fb.appendChild(dl);
-            container.appendChild(fb);
-          };
-        });
-      }
+        const actions = document.createElement("div");
+        actions.className = "post-actions";
 
-      // Render Home Feed
-      function renderHome() {
-        const feed = $("home-feed");
-        feed.innerHTML = "";
-        const list = posts.filter((p) => {
-          if (currentFilter === "photo") return p.type === "photo";
-          if (currentFilter === "video") return p.type === "video";
-          if (currentFilter === "mine") return p.author === currentUser;
-          return true;
-        });
+        const leftGroup = document.createElement("div");
+        leftGroup.className = "action-group";
 
-        if (!list.length) {
-          feed.innerHTML = '<div class="empty-state"><h3>No posts yet</h3><p>Tap Upload to share a player picture or any video.</p></div>';
-          return;
+        const likeBtn = document.createElement("button");
+        likeBtn.className = "icon-btn" + (isLiked ? " liked" : "");
+        likeBtn.textContent = `♥ ${(post.likes || []).length}`;
+        likeBtn.onclick = () => toggleLike(post.id);
+
+        const dlBtn = document.createElement("button");
+        dlBtn.className = "icon-btn";
+        dlBtn.textContent = "↓ Download";
+        dlBtn.onclick = () => downloadPost(post);
+
+        const shareBtn = document.createElement("button");
+        shareBtn.className = "icon-btn";
+        shareBtn.textContent = "↗ Share";
+        shareBtn.onclick = () => openShareSheet(post);
+
+        leftGroup.append(likeBtn, dlBtn, shareBtn);
+        actions.appendChild(leftGroup);
+
+        if (isOwner) {
+          const delBtn = document.createElement("button");
+          delBtn.className = "icon-btn danger";
+          delBtn.textContent = "Delete";
+          delBtn.onclick = () => deletePost(post.id);
+          actions.appendChild(delBtn);
         }
 
-        list.forEach((post) => {
-          const isOwner = post.author === currentUser;
-          const isLiked = (post.likes || []).includes(currentUser);
+        card.appendChild(actions);
+        feed.appendChild(card);
+      });
+    }
 
-          const card = document.createElement("article");
-          card.className = "post-card";
+    function renderShorts() {
+      const feed = $("shorts-feed");
+      feed.innerHTML = "";
+      const videos = posts.filter((p) => p.type === "video");
 
-          const head = document.createElement("div");
-          head.className = "post-head";
-          head.innerHTML =
-            '<div class="post-avatar">' + initials(post.author) + "</div>" +
-            '<div class="post-author"><strong>@' + escapeHtml(post.author) + "</strong><span>" + timeAgo(post.createdAt) + "</span></div>" +
-            '<span class="sport-pill">' + escapeHtml(post.sport) + "</span>";
-          card.appendChild(head);
-
-          const frame = document.createElement("div");
-          frame.className = "media-frame";
-
-          if (post.type === "video") {
-            const vid = createVideoElement(post, false);
-            frame.appendChild(vid);
-            attachVideoSource(vid, post, frame);
-            const badge = document.createElement("span");
-            badge.className = "media-type-badge video";
-            badge.textContent = post.formatLabel || "VIDEO";
-            frame.appendChild(badge);
-          } else {
-            const img = document.createElement("img");
-            img.alt = post.playerName;
-            if (post.posterDataUrl) img.src = post.posterDataUrl;
-            else getMediaUrl(post).then((u) => { if (u) img.src = u; });
-            frame.appendChild(img);
-            const badge = document.createElement("span");
-            badge.className = "media-type-badge";
-            badge.textContent = "PHOTO";
-            frame.appendChild(badge);
-          }
-          card.appendChild(frame);
-
-          const info = document.createElement("div");
-          info.className = "post-info";
-          info.innerHTML = "<h3>" + escapeHtml(post.playerName) + "</h3>" + (post.desc ? "<p>" + escapeHtml(post.desc) + "</p>" : "");
-          card.appendChild(info);
-
-          const actions = document.createElement("div");
-          actions.className = "post-actions";
-
-          const left = document.createElement("div");
-          left.className = "action-group";
-
-          const likeBtn = document.createElement("button");
-          likeBtn.type = "button";
-          likeBtn.className = "icon-btn" + (isLiked ? " liked" : "");
-          likeBtn.innerHTML = (isLiked ? "&#9829; " : "&#9825; ") + (post.likes ? post.likes.length : 0);
-          likeBtn.onclick = () => toggleLike(post.id);
-          left.appendChild(likeBtn);
-
-          const shareBtn = document.createElement("button");
-          shareBtn.type = "button";
-          shareBtn.className = "icon-btn";
-          shareBtn.textContent = "Share";
-          shareBtn.onclick = () => openShareSheet(post.id);
-          left.appendChild(shareBtn);
-
-          if (isOwner) {
-            const delBtn = document.createElement("button");
-            delBtn.type = "button";
-            delBtn.className = "icon-btn danger";
-            delBtn.textContent = "Delete";
-            delBtn.onclick = () => deletePost(post.id);
-            left.appendChild(delBtn);
-          }
-
-          const dlBtn = document.createElement("button");
-          dlBtn.type = "button";
-          dlBtn.className = "btn btn-soft";
-          dlBtn.style.minHeight = "40px";
-          dlBtn.textContent = "Download";
-          dlBtn.onclick = () => downloadPost(post.id);
-
-          actions.appendChild(left);
-          actions.appendChild(dlBtn);
-          card.appendChild(actions);
-          feed.appendChild(card);
-        });
+      if (!videos.length) {
+        feed.innerHTML = '<div class="empty-state empty-shorts"><h3>No video highlights yet</h3><p>Upload an MP4 video to watch it here.</p></div>';
+        return;
       }
 
-      // Render Shorts Feed
-      function renderShorts() {
-        const container = $("shorts-feed");
-        container.innerHTML = "";
-        if (shortObserver) { shortObserver.disconnect(); shortObserver = null; }
+      videos.forEach((post) => {
+        const isLiked = (post.likes || []).includes(currentUser);
+        const slide = document.createElement("div");
+        slide.className = "short-slide";
+        slide.innerHTML = `
+          <video src="${escapeHtml(post.mediaUrl)}" controls playsinline loop preload="metadata"></video>
+          <div class="short-scrim"></div>
+          <div class="short-meta">
+            <span class="sport-pill">${escapeHtml(post.sport)}</span>
+            <h3>${escapeHtml(post.playerName)}</h3>
+            <p>@${escapeHtml(post.author)} • ${escapeHtml(post.desc || "")}</p>
+          </div>
+        `;
 
-        const vids = posts.filter((p) => p.type === "video");
-        if (!vids.length) {
-          container.innerHTML = '<div class="empty-state empty-shorts"><h3>No short videos yet</h3><p>Upload any player highlight video to watch it here.</p></div>';
-          return;
-        }
+        const rail = document.createElement("div");
+        rail.className = "short-rail";
 
-        shortObserver = new IntersectionObserver(
-          (entries) => {
-            entries.forEach((entry) => {
-              const v = entry.target.querySelector("video");
-              if (!v) return;
-              if (entry.isIntersecting) {
-                v.play().catch(() => {});
-              } else {
-                v.pause();
-              }
-            });
-          },
-          { root: container, threshold: 0.65 }
-        );
+        const likeBtn = document.createElement("button");
+        likeBtn.className = "rail-btn" + (isLiked ? " liked" : "");
+        likeBtn.textContent = "♥";
+        likeBtn.onclick = () => toggleLike(post.id);
 
-        vids.forEach((post) => {
-          const isOwner = post.author === currentUser;
-          const isLiked = (post.likes || []).includes(currentUser);
+        const likeLbl = document.createElement("span");
+        likeLbl.className = "rail-label";
+        likeLbl.textContent = (post.likes || []).length;
 
-          const slide = document.createElement("div");
-          slide.className = "short-slide";
+        const dlBtn = document.createElement("button");
+        dlBtn.className = "rail-btn";
+        dlBtn.textContent = "↓";
+        dlBtn.onclick = () => downloadPost(post);
 
-          const vid = createVideoElement(post, true);
-          slide.appendChild(vid);
-          attachVideoSource(vid, post, slide);
+        const dlLbl = document.createElement("span");
+        dlLbl.className = "rail-label";
+        dlLbl.textContent = "Save";
 
-          const scrim = document.createElement("div");
-          scrim.className = "short-scrim";
-          slide.appendChild(scrim);
+        const shareBtn = document.createElement("button");
+        shareBtn.className = "rail-btn";
+        shareBtn.textContent = "↗";
+        shareBtn.onclick = () => openShareSheet(post);
 
-          const meta = document.createElement("div");
-          meta.className = "short-meta";
-          meta.innerHTML =
-            '<span class="sport-pill">' + escapeHtml(post.sport) + "</span>" +
-            "<h3>" + escapeHtml(post.playerName) + "</h3>" +
-            "<p>@" + escapeHtml(post.author) + (post.desc ? " • " + escapeHtml(post.desc) : "") + "</p>";
-          slide.appendChild(meta);
+        const shareLbl = document.createElement("span");
+        shareLbl.className = "rail-label";
+        shareLbl.textContent = "Share";
 
-          const rail = document.createElement("div");
-          rail.className = "short-rail";
+        rail.append(likeBtn, likeLbl, dlBtn, dlLbl, shareBtn, shareLbl);
+        slide.appendChild(rail);
+        feed.appendChild(slide);
+      });
+    }
 
-          const muteBtn = document.createElement("button");
-          muteBtn.type = "button";
-          muteBtn.className = "rail-btn";
-          muteBtn.textContent = "M";
-          muteBtn.onclick = () => {
-            vid.muted = !vid.muted;
-            muteBtn.textContent = vid.muted ? "M" : "S";
-          };
-          rail.appendChild(muteBtn);
-
-          const likeBtn = document.createElement("button");
-          likeBtn.type = "button";
-          likeBtn.className = "rail-btn" + (isLiked ? " liked" : "");
-          likeBtn.innerHTML = isLiked ? "&#9829;" : "&#9825;";
-          likeBtn.onclick = () => toggleLike(post.id);
-          rail.appendChild(likeBtn);
-          const likeLbl = document.createElement("span");
-          likeLbl.className = "rail-label";
-          likeLbl.textContent = post.likes ? post.likes.length : 0;
-          rail.appendChild(likeLbl);
-
-          const dlBtn = document.createElement("button");
-          dlBtn.type = "button";
-          dlBtn.className = "rail-btn";
-          dlBtn.innerHTML = "&#8595;";
-          dlBtn.onclick = () => downloadPost(post.id);
-          rail.appendChild(dlBtn);
-
-          const shareBtn = document.createElement("button");
-          shareBtn.type = "button";
-          shareBtn.className = "rail-btn";
-          shareBtn.innerHTML = "&#10148;";
-          shareBtn.onclick = () => openShareSheet(post.id);
-          rail.appendChild(shareBtn);
-
-          if (isOwner) {
-            const delBtn = document.createElement("button");
-            delBtn.type = "button";
-            delBtn.className = "rail-btn danger";
-            delBtn.innerHTML = "&#128465;";
-            delBtn.onclick = () => deletePost(post.id);
-            rail.appendChild(delBtn);
-          }
-
-          slide.appendChild(rail);
-          container.appendChild(slide);
-          shortObserver.observe(slide);
-        });
-      }
-
-      function escapeHtml(s) {
-        return String(s || "")
-          .replace(/&/g, "&amp;")
-          .replace(/</g, "&lt;")
-          .replace(/>/g, "&gt;")
-          .replace(/"/g, "&quot;");
-      }
-
-      function timeAgo(ts) {
-        const diff = Math.max(0, Math.floor((Date.now() - (ts || Date.now())) / 1000));
-        if (diff < 60) return "Just now";
-        if (diff < 3600) return Math.floor(diff / 60) + "m ago";
-        if (diff < 86400) return Math.floor(diff / 3600) + "h ago";
-        return Math.floor(diff / 86400) + "d ago";
-      }
-
-      // Auto-restore session
-      const saved = loadJSON(SESSION_KEY, null);
-      if (saved) {
-        currentUser = saved;
-        enterApp();
-      }
-    })();
+    const saved = loadJSON(SESSION_KEY, null);
+    if (saved) {
+      currentUser = saved;
+      enterApp();
+    }
   </script>
 </body>
 </html>
