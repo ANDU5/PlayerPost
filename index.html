@@ -16,7 +16,6 @@
       --border: #dde6e2;
       --danger: #c62828;
       --danger-bg: #fdecec;
-      --shadow: 0 10px 30px rgba(1, 75, 56, 0.12);
       --radius: 20px;
     }
 
@@ -373,7 +372,6 @@
       background: var(--primary-light);
       padding: 6px 10px;
       border-radius: 999px;
-      margin-bottom: 12px;
     }
 
     .change-photo-row {
@@ -447,6 +445,11 @@
       padding: 5px 9px;
       border-radius: 999px;
       flex-shrink: 0;
+    }
+
+    .photo-badge.sending {
+      color: #8a5300;
+      background: #fff3d6;
     }
 
     .post-media {
@@ -740,7 +743,7 @@
       <section id="uploadView" class="hidden">
         <div class="card upload-card">
           <h2>Post a Photo</h2>
-          <p class="upload-sub">Fast auto-compressed upload synced live to every phone.</p>
+          <p class="upload-sub">Instant posting — syncs live to every phone in the background.</p>
 
           <div id="uploadError" class="error-box hidden"></div>
 
@@ -831,7 +834,7 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <!-- Firebase v10 compat SDK (works in Chrome, GitHub Pages & WebViews) -->
+  <!-- Firebase v10 compat SDK -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
@@ -852,22 +855,25 @@
       const auth = firebase.auth();
       const db = firebase.firestore();
 
-      // Fast upload compression targets (3-4x faster over mobile 4G)
+      // Fix slow/stalling Firestore connections on mobile networks
+      db.settings({ experimentalAutoDetectLongPolling: true });
+      db.enablePersistence({ synchronizeTabs: true }).catch(() => {});
+
       const FAST_MAX_DIM = 800;
-      const FAST_TARGET_CHARS = 180000; // ~135 KB image bytes
-      const HARD_MAX_CHARS = 380000;    // fallback cap well under Firestore 1 MB limit
+      const FAST_TARGET_CHARS = 180000;
+      const HARD_MAX_CHARS = 380000;
       const FEED_LIMIT = 40;
 
       // State
       let authMode = "login";
       let currentUser = null;
       let currentFilter = "all";
-      let allPosts = [];
+      let serverPosts = [];
+      let pendingPosts = new Map(); // id -> optimistic post while uploading
       let unsubscribeFeed = null;
 
       let preparedDataUrl = "";
       let isCompressing = false;
-      let isUploading = false;
       let compressionJobId = 0;
 
       let activeSharePost = null;
@@ -1004,7 +1010,20 @@
         }
       }
 
-      // Fast background JPEG compression
+      function getMergedPosts() {
+        const map = new Map();
+        // Put local pending posts first so they show at the top immediately
+        for (const [id, post] of pendingPosts.entries()) {
+          map.set(id, { ...post, _pending: true });
+        }
+        for (const post of serverPosts) {
+          if (post._pending && map.has(post.id)) continue;
+          map.set(post.id, post);
+        }
+        return Array.from(map.values());
+      }
+
+      // Fast background compression
       async function compressImageFast(file) {
         let width = 0;
         let height = 0;
@@ -1181,7 +1200,7 @@
 
         pickZone.classList.add("hidden");
         previewWrap.classList.remove("hidden");
-        sizeBadge.textContent = "Optimizing for fast upload…";
+        sizeBadge.textContent = "Preparing photo…";
 
         const instantPreviewUrl = URL.createObjectURL(file);
         previewImg.onload = () => URL.revokeObjectURL(instantPreviewUrl);
@@ -1191,7 +1210,7 @@
           const dataUrl = await compressImageFast(file);
           if (jobId !== compressionJobId) return;
           preparedDataUrl = dataUrl;
-          sizeBadge.textContent = "Ready • " + dataUrlKb(dataUrl) + " KB (fast upload)";
+          sizeBadge.textContent = "Ready • " + dataUrlKb(dataUrl) + " KB";
         } catch (err) {
           if (jobId !== compressionJobId) return;
           preparedDataUrl = "";
@@ -1214,9 +1233,9 @@
         showBox(uploadError, "");
       }
 
-      // Publish Post
-      publishBtn.addEventListener("click", async () => {
-        if (isUploading || !currentUser) return;
+      // Instant Optimistic Post (0-second UI wait!)
+      publishBtn.addEventListener("click", () => {
+        if (!currentUser) return;
         showBox(uploadError, "");
 
         if (isCompressing) {
@@ -1228,51 +1247,78 @@
           return;
         }
 
-        isUploading = true;
-        setButtonBusy(publishBtn, true, "Uploading...");
+        const docRef = db.collection("posts").doc();
+        const postId = docRef.id;
+        const caption = captionInput.value.trim();
+        const username = displayNameFromUser(currentUser);
+        const imageDataUrl = preparedDataUrl;
+        const uid = currentUser.uid;
 
-        try {
-          const caption = captionInput.value.trim();
-          const username = displayNameFromUser(currentUser);
+        // 1. Show immediately in feed & jump back in 0ms
+        pendingPosts.set(postId, {
+          id: postId,
+          userId: uid,
+          username: username,
+          caption: caption,
+          imageDataUrl: imageDataUrl,
+          likedBy: [],
+          downloads: 0,
+          createdAt: Date.now(),
+          _pending: true
+        });
 
-          await db.collection("posts").add({
-            userId: currentUser.uid,
-            username: username,
-            caption: caption,
-            imageDataUrl: preparedDataUrl,
-            likedBy: [],
-            downloads: 0,
-            createdAt: firebase.firestore.FieldValue.serverTimestamp()
-          });
+        resetUploadForm();
+        showView("feed");
+        renderFeed();
+        showToast("Posted! Syncing to everyone…");
 
-          resetUploadForm();
-          showView("feed");
-          showToast("Photo posted!");
-        } catch (err) {
-          showBox(uploadError, err && err.message ? err.message : "Upload failed. Check your Firestore rules and connection.");
-        } finally {
-          isUploading = false;
-          setButtonBusy(publishBtn, false, "Post Photo");
-        }
+        // 2. Upload in the background
+        docRef.set({
+          userId: uid,
+          username: username,
+          caption: caption,
+          imageDataUrl: imageDataUrl,
+          likedBy: [],
+          downloads: 0,
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        }).then(() => {
+          pendingPosts.delete(postId);
+          renderFeed();
+          showToast("Synced!");
+        }).catch((err) => {
+          pendingPosts.delete(postId);
+          renderFeed();
+          showToast(err && err.message ? "Upload failed: " + err.message : "Upload failed. Check your connection.");
+        });
       });
 
-      // Real-time Feed
+      // Real-time Feed (with pending metadata updates)
       function startFeedListener() {
         stopFeedListener();
-        feedList.innerHTML = '<div class="empty-state"><h3>Loading photos…</h3></div>';
+        if (!serverPosts.length && !pendingPosts.size) {
+          feedList.innerHTML = '<div class="empty-state"><h3>Loading photos…</h3></div>';
+        }
 
         unsubscribeFeed = db.collection("posts")
           .orderBy("createdAt", "desc")
           .limit(FEED_LIMIT)
           .onSnapshot(
+            { includeMetadataChanges: true },
             (snapshot) => {
               showBox(feedError, "");
-              allPosts = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+              serverPosts = snapshot.docs.map((doc) => {
+                const data = doc.data();
+                const isPending = !!(doc.metadata && doc.metadata.hasPendingWrites);
+                if (!isPending && pendingPosts.has(doc.id)) {
+                  pendingPosts.delete(doc.id);
+                }
+                return { id: doc.id, ...data, _pending: isPending };
+              });
               renderFeed();
             },
             (err) => {
               showBox(feedError, err && err.message ? err.message : "Could not load posts.");
-              feedList.innerHTML = "";
+              if (!pendingPosts.size) feedList.innerHTML = "";
             }
           );
       }
@@ -1286,9 +1332,10 @@
 
       function renderFeed() {
         const uid = currentUser ? currentUser.uid : "";
+        const merged = getMergedPosts();
         const posts = currentFilter === "mine"
-          ? allPosts.filter((p) => p.userId === uid)
-          : allPosts;
+          ? merged.filter((p) => p.userId === uid)
+          : merged;
 
         if (!posts.length) {
           feedList.innerHTML = `
@@ -1304,6 +1351,7 @@
           const likedBy = Array.isArray(post.likedBy) ? post.likedBy : [];
           const isLiked = likedBy.includes(uid);
           const isOwner = post.userId === uid;
+          const isPending = !!post._pending;
           const downloads = Number(post.downloads || 0);
           const username = escapeHtml(post.username || "player");
           const initial = escapeHtml((post.username || "P").charAt(0).toUpperCase());
@@ -1321,10 +1369,10 @@
                   <div class="avatar">${initial}</div>
                   <div class="author-meta">
                     <div class="author-name">@${username}</div>
-                    <div class="post-time">${escapeHtml(formatTime(post.createdAt))}</div>
+                    <div class="post-time">${isPending ? "Sending to cloud…" : escapeHtml(formatTime(post.createdAt))}</div>
                   </div>
                 </div>
-                <span class="photo-badge">PHOTO</span>
+                <span class="photo-badge ${isPending ? "sending" : ""}">${isPending ? "SENDING…" : "PHOTO"}</span>
               </div>
 
               ${imgSrc ? `<div class="post-media"><img src="${imgSrc}" alt="Player photo by ${username}" loading="lazy" decoding="async" /></div>` : ""}
@@ -1333,7 +1381,7 @@
 
               <div class="post-actions">
                 <div class="actions-left">
-                  <button type="button" class="action-btn ${isLiked ? "liked" : ""}" data-action="like" data-id="${escapeHtml(post.id)}">
+                  <button type="button" class="action-btn ${isLiked ? "liked" : ""}" data-action="like" data-id="${escapeHtml(post.id)}" ${isPending ? "disabled" : ""}>
                     ${isLiked ? "♥" : "♡"} <span>${likedBy.length}</span>
                   </button>
                   <button type="button" class="action-btn" data-action="share" data-id="${escapeHtml(post.id)}">
@@ -1357,10 +1405,11 @@
 
         const action = btn.dataset.action;
         const postId = btn.dataset.id;
-        const post = allPosts.find((p) => p.id === postId);
+        const post = getMergedPosts().find((p) => p.id === postId);
         if (!post) return;
 
         if (action === "like") {
+          if (post._pending) return;
           const likedBy = Array.isArray(post.likedBy) ? post.likedBy : [];
           const alreadyLiked = likedBy.includes(currentUser.uid);
           try {
@@ -1410,9 +1459,11 @@
           setTimeout(() => URL.revokeObjectURL(url), 1500);
           showToast("Photo saved!");
 
-          await db.collection("posts").doc(post.id).update({
-            downloads: firebase.firestore.FieldValue.increment(1)
-          });
+          if (!post._pending) {
+            await db.collection("posts").doc(post.id).update({
+              downloads: firebase.firestore.FieldValue.increment(1)
+            });
+          }
         } catch (err) {
           showToast("Could not save photo.");
         }
@@ -1512,16 +1563,17 @@
           return;
         }
 
-        setButtonBusy(confirmDeleteBtn, true, "Deleting...");
+        deleteModal.classList.add("hidden");
+        pendingDeletePost = null;
+        pendingPosts.delete(post.id);
+        serverPosts = serverPosts.filter((p) => p.id !== post.id);
+        renderFeed();
+
         try {
           await db.collection("posts").doc(post.id).delete();
           showToast("Photo deleted.");
         } catch (err) {
           showToast("Could not delete photo.");
-        } finally {
-          setButtonBusy(confirmDeleteBtn, false, "Delete");
-          deleteModal.classList.add("hidden");
-          pendingDeletePost = null;
         }
       });
 
@@ -1536,7 +1588,8 @@
           startFeedListener();
         } else {
           stopFeedListener();
-          allPosts = [];
+          serverPosts = [];
+          pendingPosts.clear();
           feedList.innerHTML = "";
           resetUploadForm();
           appScreen.classList.add("hidden");
