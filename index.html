@@ -3,8 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="google-site-verification" content="TnBv1ti4sSNguH7Bfq8N98DQ1hh5hdKS3KgCsHqy9Sc" />
   <title>PlayerPost</title>
+  <!-- Firebase Web SDK (compat works in both Chrome & Spck Editor) -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <style>
     :root {
       --bg: #f3f7f5;
@@ -19,7 +22,6 @@
       --border: #d5e2dc;
       --danger: #c62828;
       --shadow: 0 8px 24px rgba(0, 46, 33, 0.08);
-      --radius: 20px;
     }
 
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -51,11 +53,10 @@
     .auth-screen {
       min-height: 100vh;
       display: flex;
-      flex-direction: column;
-      background: linear-gradient(160deg, #003d2d 0%, #006c50 55%, #0a8f6a 100%);
-      padding: 24px 16px 32px;
       justify-content: center;
       align-items: center;
+      padding: 24px 16px;
+      background: linear-gradient(160deg, #003d2d 0%, #006c50 55%, #0a8f6a 100%);
     }
 
     .auth-card {
@@ -68,12 +69,11 @@
     }
 
     .auth-hero {
-      position: relative;
       padding: 28px 24px 22px;
+      color: #fff;
       background:
         radial-gradient(circle at 80% 15%, rgba(255, 255, 255, 0.22), transparent 45%),
         linear-gradient(135deg, #004d39 0%, #007d5c 100%);
-      color: #fff;
     }
 
     .brand-row {
@@ -93,7 +93,7 @@
     }
 
     .auth-hero h1 { margin: 0 0 6px; font-size: 26px; letter-spacing: -0.02em; }
-    .auth-hero p { margin: 0; font-size: 14px; opacity: 0.9; line-height: 1.45; }
+    .auth-hero p { margin: 0; font-size: 14px; opacity: 0.92; line-height: 1.45; }
 
     .auth-body { padding: 20px 22px 24px; }
 
@@ -155,7 +155,6 @@
       font-size: 15px;
       font-weight: 700;
       cursor: pointer;
-      text-decoration: none;
     }
 
     .btn-primary { width: 100%; background: var(--primary); color: #fff; }
@@ -171,16 +170,6 @@
       border-radius: 12px;
       background: #fdeaea;
       color: var(--danger);
-      font-size: 13px;
-      font-weight: 600;
-    }
-
-    .info-box {
-      margin-bottom: 12px;
-      padding: 10px 12px;
-      border-radius: 12px;
-      background: var(--primary-soft);
-      color: var(--primary-dark);
       font-size: 13px;
       font-weight: 600;
     }
@@ -244,28 +233,15 @@
       padding: 14px 14px 28px;
     }
 
-    .page-shorts {
-      max-width: 100%;
-      padding: 0;
-      background: #000;
-      min-height: calc(100vh - 134px);
-    }
-
-    /* Filter Chips */
     .chip-row {
       display: flex;
       gap: 8px;
-      overflow-x: auto;
-      padding-bottom: 10px;
-      margin-bottom: 8px;
-      scrollbar-width: none;
+      margin-bottom: 12px;
     }
-    .chip-row::-webkit-scrollbar { display: none; }
 
     .chip {
-      flex: 0 0 auto;
-      min-height: 38px;
-      padding: 0 14px;
+      min-height: 40px;
+      padding: 0 16px;
       border-radius: 12px;
       border: 1px solid var(--border);
       background: var(--surface);
@@ -329,11 +305,8 @@
       margin: 0 12px;
       border-radius: 16px;
       overflow: hidden;
-      background: #0b1411;
-      height: 300px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      background: var(--surface-alt);
+      height: 310px;
     }
 
     .media-frame img {
@@ -343,42 +316,16 @@
       display: block;
     }
 
-    .media-frame video {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-      background: #000;
-      display: block;
-    }
-
-    .media-type-badge {
+    .photo-badge {
       position: absolute;
       top: 10px;
       right: 10px;
-      padding: 4px 8px;
+      padding: 4px 9px;
       border-radius: 8px;
       font-size: 11px;
       font-weight: 800;
       color: #fff;
-      background: rgba(0, 0, 0, 0.65);
-      pointer-events: none;
-    }
-
-    .media-type-badge.video { background: var(--accent); }
-
-    .video-fallback {
-      position: absolute;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.85);
-      color: #fff;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      padding: 18px;
-      text-align: center;
-      font-size: 13px;
+      background: rgba(0, 0, 0, 0.62);
     }
 
     .post-info { padding: 12px 16px 8px; }
@@ -410,94 +357,11 @@
       font-weight: 700;
       font-size: 13px;
       cursor: pointer;
-      padding: 0 8px;
+      padding: 0 10px;
     }
 
     .icon-btn.liked { color: var(--accent); }
     .icon-btn.danger { color: var(--danger); }
-
-    /* Shorts Vertical Feed */
-    .shorts-feed {
-      height: calc(100vh - 134px);
-      overflow-y: scroll;
-      scroll-snap-type: y mandatory;
-      background: #000;
-    }
-
-    .short-slide {
-      position: relative;
-      height: calc(100vh - 134px);
-      width: 100%;
-      scroll-snap-align: start;
-      background: #000;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      overflow: hidden;
-    }
-
-    .short-slide video {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-      background: #000;
-    }
-
-    .short-scrim {
-      position: absolute;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      height: 180px;
-      background: linear-gradient(transparent, rgba(0, 0, 0, 0.85));
-      pointer-events: none;
-    }
-
-    .short-meta {
-      position: absolute;
-      left: 16px;
-      bottom: 62px;
-      right: 84px;
-      color: #fff;
-      pointer-events: none;
-    }
-
-    .short-meta h3 { margin: 6px 0 4px; font-size: 20px; }
-    .short-meta p { margin: 0; font-size: 13px; opacity: 0.9; }
-
-    .short-rail {
-      position: absolute;
-      right: 12px;
-      bottom: 66px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      align-items: center;
-      z-index: 4;
-    }
-
-    .rail-btn {
-      width: 48px;
-      height: 48px;
-      border-radius: 50%;
-      border: 0;
-      background: rgba(0, 0, 0, 0.58);
-      color: #fff;
-      display: grid;
-      place-items: center;
-      cursor: pointer;
-    }
-
-    .rail-btn.liked { color: #ff7e52; }
-    .rail-btn.danger { color: #ff8a80; }
-
-    .rail-label {
-      color: #fff;
-      font-size: 11px;
-      font-weight: 700;
-      margin-top: -6px;
-      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
-    }
 
     /* Upload */
     .upload-card {
@@ -524,8 +388,8 @@
     }
 
     .add-circle {
-      width: 58px;
-      height: 58px;
+      width: 60px;
+      height: 60px;
       border-radius: 50%;
       background: var(--primary-soft);
       color: var(--primary);
@@ -538,15 +402,11 @@
       border-radius: 16px;
       overflow: hidden;
       margin-bottom: 14px;
-      background: #000;
-      height: 270px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      background: var(--surface-alt);
+      height: 280px;
     }
 
     .preview-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .preview-wrap video { width: 100%; height: 100%; object-fit: contain; background: #000; display: block; }
 
     .remove-media {
       position: absolute;
@@ -560,7 +420,6 @@
       color: #fff;
       font-size: 20px;
       cursor: pointer;
-      z-index: 2;
     }
 
     /* Profile */
@@ -586,6 +445,7 @@
       padding: 12px 8px;
       text-align: center;
     }
+
     .stat-box strong { display: block; font-size: 20px; color: var(--primary-dark); }
     .stat-box span { font-size: 12px; color: var(--muted); font-weight: 600; }
 
@@ -595,8 +455,6 @@
       color: var(--muted);
     }
     .empty-state h3 { color: var(--text); margin: 8px 0; }
-    .empty-shorts { color: #fff; padding-top: 90px; }
-    .empty-shorts h3 { color: #fff; }
 
     /* Bottom Navigation */
     .bottom-nav {
@@ -609,10 +467,8 @@
       background: var(--surface);
       border-top: 1px solid var(--border);
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: 1fr 1fr;
     }
-
-    .bottom-nav.dark { background: #0c1210; border-top-color: #1f2b27; }
 
     .nav-item {
       border: 0;
@@ -629,10 +485,8 @@
     }
 
     .nav-item.active { color: var(--primary); }
-    .bottom-nav.dark .nav-item { color: #96aaa2; }
-    .bottom-nav.dark .nav-item.active { color: #56e3b6; }
 
-    /* Share Bottom Sheet */
+    /* Modals */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -643,6 +497,8 @@
       justify-content: center;
       padding: 12px;
     }
+
+    .modal-backdrop.center { align-items: center; }
 
     .share-sheet {
       width: 100%;
@@ -694,7 +550,7 @@
       display: grid;
       place-items: center;
       font-weight: 800;
-      font-size: 18px;
+      font-size: 17px;
     }
 
     .toast {
@@ -723,12 +579,16 @@
       <div class="auth-hero">
         <div class="brand-row">
           <div class="brand-badge">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <rect x="3" y="3" width="18" height="18" rx="4"/>
+              <circle cx="8.5" cy="8.5" r="1.5"/>
+              <path d="M21 15l-5-5L5 21"/>
+            </svg>
           </div>
           <strong>PlayerPost</strong>
         </div>
-        <h1>Showcase Every Highlight</h1>
-        <p>Post player photos and any video format, watch vertical highlights, download media, and share to your favorite apps.</p>
+        <h1>Share Across Every Phone</h1>
+        <p>Post player photos synced live in the cloud, download images, and share to Telegram, Instagram, and more.</p>
       </div>
       <div class="auth-body">
         <div class="tabs">
@@ -743,7 +603,7 @@
           </div>
           <div class="field">
             <label for="auth-password">Password</label>
-            <input id="auth-password" type="password" autocomplete="current-password" placeholder="At least 4 characters" />
+            <input id="auth-password" type="password" autocomplete="current-password" placeholder="At least 6 characters" />
           </div>
           <button type="submit" id="auth-submit" class="btn btn-primary">Log In to PlayerPost</button>
         </form>
@@ -756,7 +616,11 @@
     <header class="topbar">
       <div class="topbar-brand">
         <div class="topbar-logo">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <rect x="3" y="3" width="18" height="18" rx="4"/>
+            <circle cx="8.5" cy="8.5" r="1.5"/>
+            <path d="M21 15l-5-5L5 21"/>
+          </svg>
         </div>
         <span>PlayerPost</span>
       </div>
@@ -766,51 +630,35 @@
     <!-- HOME PAGE -->
     <main id="page-home" class="page">
       <div class="chip-row">
-        <button type="button" class="chip active" data-filter="all">All</button>
-        <button type="button" class="chip" data-filter="photo">Photos</button>
-        <button type="button" class="chip" data-filter="video">Videos</button>
+        <button type="button" class="chip active" data-filter="all">All Photos</button>
         <button type="button" class="chip" data-filter="mine">My Posts</button>
       </div>
       <div id="home-feed"></div>
     </main>
 
-    <!-- SHORTS PAGE -->
-    <main id="page-shorts" class="page page-shorts hidden">
-      <div id="shorts-feed" class="shorts-feed"></div>
-    </main>
-
-    <!-- UPLOAD PAGE -->
+    <!-- UPLOAD PHOTO PAGE -->
     <main id="page-upload" class="page hidden">
       <div class="upload-card">
-        <h2 style="margin:0 0 4px;">Create Player Post</h2>
-        <p style="margin:0 0 16px;color:var(--muted);font-size:14px;">Add a player photo or any video file from your device.</p>
+        <h2 style="margin:0 0 4px;">New Player Photo</h2>
+        <p style="margin:0 0 16px;color:var(--muted);font-size:14px;">Photos sync live so everyone can see and download them.</p>
 
-        <input
-          id="media-input"
-          class="sr-only-file"
-          type="file"
-          accept="image/*,video/*,.mp4,.mov,.webm,.mkv,.avi,.3gp,.3g2,.m4v,.ogg,.ogv,.flv,.f4v,.wmv,.mpeg,.mpg,.ts,.m2ts"
-        />
+        <input id="photo-input" class="sr-only-file" type="file" accept="image/*" />
 
         <div id="upload-preview-wrap" class="preview-wrap hidden">
-          <img id="preview-img" class="hidden" alt="Preview" />
-          <video id="preview-video" class="hidden" controls playsinline webkit-playsinline preload="metadata"></video>
-          <div id="preview-video-note" class="video-fallback hidden">
-            <strong id="preview-file-label">Video selected</strong>
-            <span>Preview unavailable for this codec in your browser, but you can still upload and download it.</span>
-          </div>
-          <button type="button" id="clear-media-btn" class="remove-media" aria-label="Remove media">&times;</button>
+          <img id="preview-img" alt="Selected player photo" />
+          <button type="button" id="clear-media-btn" class="remove-media" aria-label="Remove photo">&times;</button>
         </div>
 
-        <label for="media-input" id="dropzone" class="dropzone">
+        <label for="photo-input" id="dropzone" class="dropzone">
           <div class="add-circle">
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+              <path d="M12 5v14M5 12h14"/>
+            </svg>
           </div>
-          <strong>Add Photo or Any Video</strong>
-          <span style="font-size:13px;color:var(--muted);">Supports photos and any video format (MP4, MOV, WebM, MKV, AVI, 3GP, and more)</span>
+          <strong>Add Player Photo</strong>
+          <span style="font-size:13px;color:var(--muted);">Tap to choose a picture from your phone</span>
         </label>
 
-        <div id="upload-info" class="info-box hidden"></div>
         <div id="upload-error" class="error-box hidden"></div>
 
         <form id="upload-form" novalidate>
@@ -831,9 +679,9 @@
           </div>
           <div class="field">
             <label for="player-desc">Description</label>
-            <textarea id="player-desc" rows="3" maxlength="500" placeholder="Describe the match, goal, or highlight..."></textarea>
+            <textarea id="player-desc" rows="3" maxlength="500" placeholder="Match moment, stats, or shoutout..."></textarea>
           </div>
-          <button type="button" id="upload-btn" class="btn btn-primary">Upload Post</button>
+          <button type="button" id="upload-btn" class="btn btn-primary">Upload Photo</button>
         </form>
       </div>
     </main>
@@ -845,12 +693,12 @@
           <div id="profile-avatar" class="post-avatar" style="width:56px;height:56px;font-size:20px;">PP</div>
           <div>
             <h2 id="profile-name" style="margin:0 0 2px;">@player</h2>
-            <span style="font-size:13px;color:var(--muted);">PlayerPost Member</span>
+            <span style="font-size:13px;color:var(--muted);">Cloud Synced Account</span>
           </div>
         </div>
         <div class="stats-grid">
-          <div class="stat-box"><strong id="stat-posts">0</strong><span>My Posts</span></div>
-          <div class="stat-box"><strong id="stat-videos">0</strong><span>Videos</span></div>
+          <div class="stat-box"><strong id="stat-posts">0</strong><span>Photos</span></div>
+          <div class="stat-box"><strong id="stat-likes">0</strong><span>Likes</span></div>
           <div class="stat-box"><strong id="stat-downloads">0</strong><span>Downloads</span></div>
         </div>
       </div>
@@ -861,17 +709,16 @@
     </main>
 
     <!-- BOTTOM NAV -->
-    <nav id="bottom-nav" class="bottom-nav">
+    <nav class="bottom-nav">
       <button type="button" class="nav-item active" data-page="home">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3 4 9v12h5v-7h6v7h5V9z"/></svg>
         <span>Home</span>
       </button>
-      <button type="button" class="nav-item" data-page="shorts">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm-2 14.5v-9l6 4.5Z"/></svg>
-        <span>Shorts</span>
-      </button>
       <button type="button" class="nav-item" data-page="upload">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/></svg>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <rect x="3" y="3" width="18" height="18" rx="4"/>
+          <path d="M12 8v8M8 12h8"/>
+        </svg>
         <span>Upload</span>
       </button>
     </nav>
@@ -881,7 +728,7 @@
   <div id="share-modal" class="modal-backdrop hidden">
     <div class="share-sheet">
       <div class="share-sheet-header">
-        <h3 id="share-title">Share Highlight</h3>
+        <h3 id="share-title">Share Photo</h3>
         <button type="button" id="close-share-btn" class="icon-btn" aria-label="Close">&times;</button>
       </div>
       <div class="share-grid">
@@ -922,537 +769,596 @@
     </div>
   </div>
 
+  <!-- DELETE CONFIRM MODAL -->
+  <div id="delete-modal" class="modal-backdrop center hidden">
+    <div class="share-sheet" style="max-width:360px;">
+      <h3 style="margin:0 0 8px;">Delete this photo?</h3>
+      <p style="margin:0 0 18px;font-size:14px;color:var(--muted);">This removes your photo for everyone on PlayerPost.</p>
+      <div style="display:flex;gap:10px;">
+        <button type="button" id="cancel-delete-btn" class="btn btn-outline" style="flex:1;">Cancel</button>
+        <button type="button" id="confirm-delete-btn" class="btn btn-danger" style="flex:1;">Delete</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast hidden"></div>
-    <script type="module">
-    import { initializeApp } from "https://gstatic.com";
-    import { getFirestore, collection, addDoc, deleteDoc, doc, updateDoc, arrayUnion, arrayRemove, increment, query, orderBy, onSnapshot } from "https://gstatic.com";
-    import { getStorage, ref, uploadBytes, getDownloadURL, deleteObject } from "https://gstatic.com";
 
-    const firebaseConfig = {
-      apiKey: "AIzaSyA7Q2lV1gifIkYm_n7WdyBJI4r3u4zU78Y",
-      authDomain: "https://firebaseapp.com",
-      projectId: "gen-lang-client-0056002220",
-      storageBucket: "gen-lang-client-0056002220.firebasestorage.app",
-      messagingSenderId: "1054915515068",
-      appId: "1:1054915515068:web:4b8bacd239d7a12603b6b9"
-    };
-
-    const app = initializeApp(firebaseConfig);
-    const db = getFirestore(app);
-    const storage = getStorage(app);
-
-    const USERS_KEY = "playerpost_users_v5";
-    const SESSION_KEY = "playerpost_session_v5";
-    const VIDEO_EXTS = ["mp4","m4v","mov","webm","mkv","avi","3gp","3g2","ogg","ogv","flv","f4v","wmv","mpeg","mpg","ts","m2ts"];
-    const BLOCKED_WORDS = ["girl","girls","sexy","nude","naked","porn","xxx","bikini","adult","18+","nsfw"];
-
-    let authMode = "login";
-    let currentUser = null;
-    let currentFilter = "all";
-    let currentPage = "home";
-    let posts = [];
-    let selectedMedia = null;
-    let isUploading = false;
-    let activeSharePost = null;
-
-    const $ = (id) => document.getElementById(id);
-
-    function showToast(msg) {
-      const el = $("toast");
-      el.textContent = msg;
-      el.classList.remove("hidden");
-      clearTimeout(showToast._t);
-      showToast._t = setTimeout(() => el.classList.add("hidden"), 2600);
-    }
-
-    function initials(name) {
-      return (name || "PP").replace(/^@/, "").split(/[_\s.]+/).filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join("") || "PP";
-    }
-
-    function escapeHtml(str) {
-      return String(str || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-    }
-
-    function timeAgo(ts) {
-      const diff = Math.max(1, Math.floor((Date.now() - (ts || Date.now())) / 1000));
-      if (diff < 60) return diff + "s ago";
-      if (diff < 3600) return Math.floor(diff / 60) + "m ago";
-      if (diff < 86400) return Math.floor(diff / 3600) + "h ago";
-      return Math.floor(diff / 86400) + "d ago";
-    }
-
-    function isContentAllowed(text) {
-      const lower = String(text || "").toLowerCase();
-      return !BLOCKED_WORDS.some((w) => lower.includes(w));
-    }
-
-    function simpleHash(str) {
-      let h1 = 0xdeadbeef ^ str.length, h2 = 0x41c6ce57 ^ str.length;
-      for (let i = 0; i < str.length; i++) {
-        const ch = str.charCodeAt(i);
-        h1 = Math.imul(h1 ^ ch, 2654435761);
-        h2 = Math.imul(h2 ^ ch, 1597334677);
-      }
-      return ((h2 >>> 0).toString(16).padStart(8, "0")) + ((h1 >>> 0).toString(16).padStart(8, "0"));
-    }
-
-    function loadJSON(key, fallback) {
-      try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; } catch { return fallback; }
-    }
-
-    function saveJSON(key, value) {
-      try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
-    }
-    function updateAuthMode(mode) {
-      authMode = mode;
-      $("tab-login").classList.toggle("active", mode === "login");
-      $("tab-signup").classList.toggle("active", mode === "signup");
-      $("auth-submit").textContent = mode === "login" ? "Log In to PlayerPost" : "Create Account";
-      $("auth-error").classList.add("hidden");
-    }
-
-    $("tab-login").onclick = () => updateAuthMode("login");
-    $("tab-signup").onclick = () => updateAuthMode("signup");
-
-    $("auth-form").onsubmit = (e) => {
-      e.preventDefault();
-      const err = $("auth-error");
-      err.classList.add("hidden");
-      const username = $("auth-username").value.trim().toLowerCase().replace(/[^a-z0-9_.]/g, "");
-      const password = $("auth-password").value;
-
-      if (username.length < 3 || password.length < 4) {
-        err.textContent = "Username (3+ chars) and password (4+ chars) required.";
-        err.classList.remove("hidden");
-        return;
-      }
-
-      const users = loadJSON(USERS_KEY, {});
-      const passHash = simpleHash(username + ":" + password);
-
-      if (authMode === "signup") {
-        if (users[username]) {
-          err.textContent = "Username already exists. Please log in.";
-          err.classList.remove("hidden");
-          return;
-        }
-        users[username] = passHash;
-        saveJSON(USERS_KEY, users);
-      } else {
-        if (!users[username]) {
-          users[username] = passHash;
-          saveJSON(USERS_KEY, users);
-        } else if (users[username] !== passHash) {
-          err.textContent = "Wrong password.";
-          err.classList.remove("hidden");
-          return;
-        }
-      }
-
-      currentUser = username;
-      saveJSON(SESSION_KEY, username);
-      enterApp();
-    };
-
-    function enterApp() {
-      $("auth-screen").classList.add("hidden");
-      $("app-shell").classList.remove("hidden");
-      $("open-profile-btn").textContent = initials(currentUser);
-      $("profile-avatar").textContent = initials(currentUser);
-      $("profile-name").textContent = "@" + currentUser;
-      listenToCloudPosts();
-      switchPage("home");
-    }
-
-    $("logout-btn").onclick = () => {
-      currentUser = null;
-      try { localStorage.removeItem(SESSION_KEY); } catch {}
-      $("app-shell").classList.add("hidden");
-      $("auth-screen").classList.remove("hidden");
-      $("auth-password").value = "";
-    };
-
-    function switchPage(page) {
-      currentPage = page;
-      ["home", "shorts", "upload", "profile"].forEach((p) => {
-        $("page-" + p).classList.toggle("hidden", p !== page);
-      });
-      document.querySelectorAll(".nav-item").forEach((btn) => {
-        btn.classList.toggle("active", btn.dataset.page === page);
-      });
-      $("bottom-nav").classList.toggle("dark", page === "shorts");
-      if (page === "home") renderHome();
-      if (page === "shorts") renderShorts();
-      if (page === "profile") updateStats();
-    }
-
-    document.querySelectorAll(".nav-item").forEach((btn) => {
-      btn.onclick = () => switchPage(btn.dataset.page);
-    });
-    $("open-profile-btn").onclick = () => switchPage("profile");
-    $("back-home-btn").onclick = () => switchPage("home");
-
-    document.querySelectorAll(".chip").forEach((chip) => {
-      chip.onclick = () => {
-        currentFilter = chip.dataset.filter;
-        document.querySelectorAll(".chip").forEach((c) => c.classList.toggle("active", c === chip));
-        renderHome();
+  <script>
+    (function () {
+      const firebaseConfig = {
+        apiKey: "AIzaSyD7AqNP6OPXWMR48rh6JjMfjuInGc1nztc",
+        authDomain: "playerpost.firebaseapp.com",
+        projectId: "playerpost",
+        storageBucket: "playerpost.firebasestorage.app",
+        messagingSenderId: "799329873029",
+        appId: "1:799329873029:web:dd32dc1fe8b9c0a91a0dec",
+        measurementId: "G-QJ31GF6G6Q"
       };
-    });
 
-    function updateStats() {
-      const mine = posts.filter((p) => p.author === currentUser);
-      $("stat-posts").textContent = mine.length;
-      $("stat-videos").textContent = mine.filter((p) => p.type === "video").length;
-      $("stat-downloads").textContent = mine.reduce((s, p) => s + (p.downloads || 0), 0);
-    }
+      firebase.initializeApp(firebaseConfig);
+      const auth = firebase.auth();
+      const db = firebase.firestore();
 
-    function resetUploadPreview() {
-      if (selectedMedia && selectedMedia.previewUrl) {
-        try { URL.revokeObjectURL(selectedMedia.previewUrl); } catch {}
-      }
-      selectedMedia = null;
-      $("media-input").value = "";
-      $("upload-preview-wrap").classList.add("hidden");
-      $("preview-img").classList.add("hidden");
-      $("preview-video").classList.add("hidden");
-      $("preview-video-note").classList.add("hidden");
-      $("dropzone").classList.remove("hidden");
-      $("upload-info").classList.add("hidden");
-      $("upload-error").classList.add("hidden");
-    }
+      const $ = (id) => document.getElementById(id);
 
-    $("clear-media-btn").onclick = resetUploadPreview;
+      let authMode = "login";
+      let currentUser = null;
+      let currentHandle = "";
+      let currentFilter = "all";
+      let currentPage = "home";
+      let posts = [];
+      let unsubscribePosts = null;
+      let selectedPhotoDataUrl = "";
+      let isUploading = false;
+      let activeSharePost = null;
+      let pendingDeleteId = null;
 
-    $("media-input").onchange = (e) => {
-      const file = e.target.files && e.target.files[0];
-      if (!file) return;
-      $("upload-error").classList.add("hidden");
-      const ext = (file.name.split(".").pop() || "").toLowerCase();
-      const isVideo = (file.type && file.type.startsWith("video/")) || VIDEO_EXTS.includes(ext);
-      const previewUrl = URL.createObjectURL(file);
-
-      $("dropzone").classList.add("hidden");
-      $("upload-preview-wrap").classList.remove("hidden");
-
-      if (isVideo) {
-        $("preview-img").classList.add("hidden");
-        const pv = $("preview-video");
-        pv.classList.remove("hidden");
-        pv.muted = true;
-        pv.onerror = () => {
-          $("preview-file-label").textContent = file.name;
-          $("preview-video-note").classList.remove("hidden");
-        };
-        pv.src = previewUrl;
-        $("upload-info").textContent = "Selected video: " + file.name;
-        $("upload-info").classList.remove("hidden");
-      } else {
-        $("preview-video").classList.add("hidden");
-        const pi = $("preview-img");
-        pi.classList.remove("hidden");
-        pi.src = previewUrl;
+      function showToast(msg) {
+        const el = $("toast");
+        el.textContent = msg;
+        el.classList.remove("hidden");
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => el.classList.add("hidden"), 2600);
       }
 
-      selectedMedia = {
-        type: isVideo ? "video" : "photo",
-        file,
-        ext: ext || (isVideo ? "mp4" : "jpg"),
-        formatLabel: isVideo ? (ext || "VIDEO").toUpperCase() : "PHOTO",
-        previewUrl
-      };
-    };
-    $("upload-btn").onclick = async () => {
-      if (isUploading) return;
-      const err = $("upload-error");
-      const info = $("upload-info");
-      err.classList.add("hidden");
-
-      const playerName = $("player-name").value.trim();
-      const desc = $("player-desc").value.trim();
-      const sport = $("sport-tag").value;
-
-      if (!selectedMedia || !selectedMedia.file) {
-        err.textContent = "Please tap Add Photo or Any Video first.";
-        err.classList.remove("hidden");
-        return;
-      }
-      if (playerName.length < 2) {
-        err.textContent = "Enter at least 2 characters for the player name.";
-        err.classList.remove("hidden");
-        return;
-      }
-      if (!isContentAllowed(playerName + " " + desc + " " + selectedMedia.file.name)) {
-        err.textContent = "Blocked: Only sports and player highlights are allowed.";
-        err.classList.remove("hidden");
-        return;
+      function initials(name) {
+        return (name || "PP")
+          .replace(/^@/, "")
+          .split(/[_\s.]+/)
+          .filter(Boolean)
+          .slice(0, 2)
+          .map((p) => p[0].toUpperCase())
+          .join("") || "PP";
       }
 
-      isUploading = true;
-      const btn = $("upload-btn");
-      btn.disabled = true;
-      btn.textContent = "Uploading to Cloud...";
-      info.textContent = "Uploading media so all phones can see it...";
-      info.classList.remove("hidden");
+      function sanitizeUsername(raw) {
+        return (raw || "").trim().toLowerCase().replace(/[^a-z0-9_.]/g, "");
+      }
 
-      try {
-        const storagePath = `player_media/${Date.now()}_${selectedMedia.file.name}`;
-        const storageRef = ref(storage, storagePath);
-        await uploadBytes(storageRef, selectedMedia.file);
-        const mediaUrl = await getDownloadURL(storageRef);
+      function usernameToEmail(handle) {
+        return handle + "@playerpost.app";
+      }
 
-        const safeBase = playerName.replace(/[^a-z0-9]+/gi, "_") || "player";
-        await addDoc(collection(db, "posts"), {
-          author: currentUser,
-          playerName,
-          desc,
-          sport,
-          type: selectedMedia.type,
-          formatLabel: selectedMedia.formatLabel,
-          fileName: safeBase + "." + selectedMedia.ext,
-          mediaUrl,
-          storagePath,
-          likes: [],
-          downloads: 0,
-          createdAt: Date.now()
+      // Compresses photo so base64 Data URL fits safely inside a 1 MB Firestore doc
+      function compressPhotoForCloud(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onerror = () => reject(new Error("Could not read photo."));
+          reader.onload = () => {
+            const img = new Image();
+            img.onerror = () => reject(new Error("Unsupported image file."));
+            img.onload = () => {
+              try {
+                let maxSide = 960;
+                let quality = 0.78;
+                let dataUrl = "";
+                for (let attempt = 0; attempt < 6; attempt++) {
+                  const scale = Math.min(1, maxSide / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+                  const w = Math.max(1, Math.round(img.naturalWidth * scale));
+                  const h = Math.max(1, Math.round(img.naturalHeight * scale));
+                  const canvas = document.createElement("canvas");
+                  canvas.width = w;
+                  canvas.height = h;
+                  canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+                  dataUrl = canvas.toDataURL("image/jpeg", quality);
+                  if (dataUrl.length <= 650000) break;
+                  quality = Math.max(0.4, quality - 0.12);
+                  maxSide = Math.round(maxSide * 0.8);
+                }
+                if (dataUrl.length > 850000) {
+                  reject(new Error("Image is too large even after compression. Try a smaller photo."));
+                } else {
+                  resolve(dataUrl);
+                }
+              } catch {
+                reject(new Error("Could not process this photo."));
+              }
+            };
+            img.src = reader.result;
+          };
+          reader.readAsDataURL(file);
         });
-
-        const wasVideo = selectedMedia.type === "video";
-        resetUploadPreview();
-        $("player-name").value = "";
-        $("player-desc").value = "";
-        showToast("Posted! Visible on all phones.");
-        switchPage(wasVideo ? "shorts" : "home");
-      } catch (e) {
-        err.textContent = "Upload error: " + e.message;
-        err.classList.remove("hidden");
-        info.classList.add("hidden");
-      } finally {
-        isUploading = false;
-        btn.disabled = false;
-        btn.textContent = "Upload Post";
-      }
-    };
-
-    function listenToCloudPosts() {
-      const q = query(collection(db, "posts"), orderBy("createdAt", "desc"));
-      onSnapshot(q, (snapshot) => {
-        posts = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
-        if (currentPage === "home") renderHome();
-        if (currentPage === "shorts") renderShorts();
-        if (currentPage === "profile") updateStats();
-      }, (error) => {
-        $("home-feed").innerHTML = `<div class="error-box">Firebase Error: ${escapeHtml(error.message)}</div>`;
-      });
-    }
-
-    async function toggleLike(id) {
-      const post = posts.find((p) => p.id === id);
-      if (!post) return;
-      const isLiked = (post.likes || []).includes(currentUser);
-      await updateDoc(doc(db, "posts", id), {
-        likes: isLiked ? arrayRemove(currentUser) : arrayUnion(currentUser)
-      });
-    }
-
-    async function deletePost(id) {
-      const post = posts.find((p) => p.id === id);
-      if (!post || post.author !== currentUser) return showToast("Only owner can delete.");
-      await deleteDoc(doc(db, "posts", id));
-      if (post.storagePath) await deleteObject(ref(storage, post.storagePath)).catch(() => {});
-      showToast("Post deleted from all devices.");
-    }
-
-    async function downloadPost(post) {
-      const a = document.createElement("a");
-      a.href = post.mediaUrl;
-      a.download = post.fileName || "PlayerPost";
-      a.target = "_blank";
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      await updateDoc(doc(db, "posts", post.id), { downloads: increment(1) }).catch(() => {});
-      showToast("Download started!");
-    }
-
-    function openShareSheet(post) {
-      activeSharePost = post;
-      $("share-title").textContent = "Share " + post.playerName;
-      $("share-modal").classList.remove("hidden");
-    }
-
-    function closeShareSheet() {
-      $("share-modal").classList.add("hidden");
-      activeSharePost = null;
-    }
-
-    $("close-share-btn").onclick = closeShareSheet;
-    $("cancel-share-btn").onclick = closeShareSheet;
-
-    document.querySelectorAll(".share-option").forEach((opt) => {
-      opt.onclick = () => {
-        const post = activeSharePost;
-        if (!post) return;
-        const appType = opt.dataset.share;
-        const text = `${post.playerName} (${post.sport}) - ${post.mediaUrl}`;
-        const enc = encodeURIComponent(text);
-        const urlEnc = encodeURIComponent(post.mediaUrl);
-        closeShareSheet();
-
-        if (appType === "telegram") window.open("https://t.me" + urlEnc + "&text=" + enc, "_blank");
-        else if (appType === "whatsapp") window.open("https://wa.me" + enc, "_blank");
-        else if (appType === "facebook") window.open("https://facebook.com" + urlEnc, "_blank");
-        else if (appType === "x") window.open("https://twitter.com" + enc, "_blank");
-        else if (appType === "sms") window.location.href = "sms:?&body=" + enc;
-        else if (appType === "email") window.location.href = "mailto:?subject=PlayerPost&body=" + enc;
-        else if (navigator.share) navigator.share({ title: post.playerName, text, url: post.mediaUrl }).catch(() => {});
-        else { navigator.clipboard?.writeText(post.mediaUrl); showToast("Link copied!"); }
-      };
-    });
-    function renderHome() {
-      const feed = $("home-feed");
-      feed.innerHTML = "";
-      const list = posts.filter((p) => {
-        if (currentFilter === "photo") return p.type === "photo";
-        if (currentFilter === "video") return p.type === "video";
-        if (currentFilter === "mine") return p.author === currentUser;
-        return true;
-      });
-
-      if (!list.length) {
-        feed.innerHTML = '<div class="empty-state"><h3>No posts yet</h3><p>Tap Upload to share a player picture or video.</p></div>';
-        return;
       }
 
-      list.forEach((post) => {
-        const isOwner = post.author === currentUser;
-        const isLiked = (post.likes || []).includes(currentUser);
-        const card = document.createElement("article");
-        card.className = "post-card";
+      function dataUrlToFile(dataUrl, fileName) {
+        const parts = dataUrl.split(",");
+        const mimeMatch = parts[0].match(/:(.*?);/);
+        const mime = mimeMatch ? mimeMatch[1] : "image/jpeg";
+        const binary = atob(parts[1]);
+        const arr = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) arr[i] = binary.charCodeAt(i);
+        return new File([arr], fileName, { type: mime });
+      }
 
-        card.innerHTML = `
-          <div class="post-head">
-            <div class="post-avatar">${initials(post.author)}</div>
-            <div class="post-author"><strong>@${escapeHtml(post.author)}</strong><span>${timeAgo(post.createdAt)}</span></div>
-            <span class="sport-pill">${escapeHtml(post.sport)}</span>
-          </div>
-          <div class="media-frame">
-            ${post.type === "video"
-              ? `<video src="${escapeHtml(post.mediaUrl)}" controls playsinline preload="metadata"></video><span class="media-type-badge video">${escapeHtml(post.formatLabel || "VIDEO")}</span>`
-              : `<img src="${escapeHtml(post.mediaUrl)}" alt="${escapeHtml(post.playerName)}" /><span class="media-type-badge">PHOTO</span>`
-            }
-          </div>
-          <div class="post-info">
-            <h3>${escapeHtml(post.playerName)}</h3>
-            <p>${escapeHtml(post.desc || "")}</p>
-          </div>
-        `;
+      // Auth UI
+      function setAuthMode(mode) {
+        authMode = mode;
+        $("tab-login").classList.toggle("active", mode === "login");
+        $("tab-signup").classList.toggle("active", mode === "signup");
+        $("auth-submit").textContent = mode === "login" ? "Log In to PlayerPost" : "Create Account";
+        $("auth-error").classList.add("hidden");
+      }
 
-        const actions = document.createElement("div");
-        actions.className = "post-actions";
+      $("tab-login").onclick = () => setAuthMode("login");
+      $("tab-signup").onclick = () => setAuthMode("signup");
 
-        const leftGroup = document.createElement("div");
-        leftGroup.className = "action-group";
+      $("auth-form").onsubmit = async (e) => {
+        e.preventDefault();
+        const err = $("auth-error");
+        err.classList.add("hidden");
 
-        const likeBtn = document.createElement("button");
-        likeBtn.className = "icon-btn" + (isLiked ? " liked" : "");
-        likeBtn.textContent = `♥ ${(post.likes || []).length}`;
-        likeBtn.onclick = () => toggleLike(post.id);
+        const handle = sanitizeUsername($("auth-username").value);
+        const password = $("auth-password").value;
 
-        const dlBtn = document.createElement("button");
-        dlBtn.className = "icon-btn";
-        dlBtn.textContent = "↓ Download";
-        dlBtn.onclick = () => downloadPost(post);
-
-        const shareBtn = document.createElement("button");
-        shareBtn.className = "icon-btn";
-        shareBtn.textContent = "↗ Share";
-        shareBtn.onclick = () => openShareSheet(post);
-
-        leftGroup.append(likeBtn, dlBtn, shareBtn);
-        actions.appendChild(leftGroup);
-
-        if (isOwner) {
-          const delBtn = document.createElement("button");
-          delBtn.className = "icon-btn danger";
-          delBtn.textContent = "Delete";
-          delBtn.onclick = () => deletePost(post.id);
-          actions.appendChild(delBtn);
+        if (handle.length < 3) {
+          err.textContent = "Username must be at least 3 letters or numbers.";
+          err.classList.remove("hidden");
+          return;
+        }
+        if (password.length < 6) {
+          err.textContent = "Password must be at least 6 characters.";
+          err.classList.remove("hidden");
+          return;
         }
 
-        card.appendChild(actions);
-        feed.appendChild(card);
-      });
-    }
+        const btn = $("auth-submit");
+        btn.disabled = true;
+        const email = usernameToEmail(handle);
 
-    function renderShorts() {
-      const feed = $("shorts-feed");
-      feed.innerHTML = "";
-      const videos = posts.filter((p) => p.type === "video");
+        try {
+          if (authMode === "signup") {
+            const cred = await auth.createUserWithEmailAndPassword(email, password);
+            await cred.user.updateProfile({ displayName: handle });
+          } else {
+            await auth.signInWithEmailAndPassword(email, password);
+          }
+        } catch (ex) {
+          err.textContent = friendlyAuthError(ex);
+          err.classList.remove("hidden");
+        } finally {
+          btn.disabled = false;
+        }
+      };
 
-      if (!videos.length) {
-        feed.innerHTML = '<div class="empty-state empty-shorts"><h3>No video highlights yet</h3><p>Upload an MP4 video to watch it here.</p></div>';
-        return;
+      function friendlyAuthError(ex) {
+        const code = (ex && ex.code) || "";
+        if (code === "auth/email-already-in-use") return "That username is already taken. Switch to Log In.";
+        if (code === "auth/invalid-credential" || code === "auth/wrong-password" || code === "auth/user-not-found") {
+          return "Wrong username or password (or switch to Sign Up).";
+        }
+        if (code === "auth/weak-password") return "Password must be at least 6 characters.";
+        if (code === "auth/network-request-failed") return "Network error. Check your internet connection.";
+        return (ex && ex.message) || "Could not sign in.";
       }
 
-      videos.forEach((post) => {
-        const isLiked = (post.likes || []).includes(currentUser);
-        const slide = document.createElement("div");
-        slide.className = "short-slide";
-        slide.innerHTML = `
-          <video src="${escapeHtml(post.mediaUrl)}" controls playsinline loop preload="metadata"></video>
-          <div class="short-scrim"></div>
-          <div class="short-meta">
-            <span class="sport-pill">${escapeHtml(post.sport)}</span>
-            <h3>${escapeHtml(post.playerName)}</h3>
-            <p>@${escapeHtml(post.author)} • ${escapeHtml(post.desc || "")}</p>
-          </div>
-        `;
+      function subscribeToFeed() {
+        if (unsubscribePosts) unsubscribePosts();
+        $("home-feed").innerHTML = '<div class="empty-state"><p>Loading cloud feed...</p></div>';
+        unsubscribePosts = db.collection("posts")
+          .orderBy("createdAt", "desc")
+          .onSnapshot(
+            (snapshot) => {
+              posts = snapshot.docs.map((doc) => Object.assign({ id: doc.id }, doc.data()));
+              if (currentPage === "home") renderHome();
+              if (currentPage === "profile") updateStats();
+            },
+            (error) => {
+              $("home-feed").innerHTML =
+                '<div class="empty-state"><h3>Cannot load feed</h3><p>' +
+                escapeHtml(error.message || "Check your Firestore rules.") +
+                "</p></div>";
+            }
+          );
+      }
 
-        const rail = document.createElement("div");
-        rail.className = "short-rail";
+      function enterApp(user) {
+        currentUser = user;
+        currentHandle = user.displayName || (user.email ? user.email.split("@")[0] : "player");
+        $("auth-screen").classList.add("hidden");
+        $("app-shell").classList.remove("hidden");
+        $("open-profile-btn").textContent = initials(currentHandle);
+        $("profile-avatar").textContent = initials(currentHandle);
+        $("profile-name").textContent = "@" + currentHandle;
+        subscribeToFeed();
+        switchPage("home");
+      }
 
-        const likeBtn = document.createElement("button");
-        likeBtn.className = "rail-btn" + (isLiked ? " liked" : "");
-        likeBtn.textContent = "♥";
-        likeBtn.onclick = () => toggleLike(post.id);
+      function leaveApp() {
+        if (unsubscribePosts) { unsubscribePosts(); unsubscribePosts = null; }
+        currentUser = null;
+        currentHandle = "";
+        posts = [];
+        $("app-shell").classList.add("hidden");
+        $("auth-screen").classList.remove("hidden");
+        $("auth-password").value = "";
+      }
 
-        const likeLbl = document.createElement("span");
-        likeLbl.className = "rail-label";
-        likeLbl.textContent = (post.likes || []).length;
-
-        const dlBtn = document.createElement("button");
-        dlBtn.className = "rail-btn";
-        dlBtn.textContent = "↓";
-        dlBtn.onclick = () => downloadPost(post);
-
-        const dlLbl = document.createElement("span");
-        dlLbl.className = "rail-label";
-        dlLbl.textContent = "Save";
-
-        const shareBtn = document.createElement("button");
-        shareBtn.className = "rail-btn";
-        shareBtn.textContent = "↗";
-        shareBtn.onclick = () => openShareSheet(post);
-
-        const shareLbl = document.createElement("span");
-        shareLbl.className = "rail-label";
-        shareLbl.textContent = "Share";
-
-        rail.append(likeBtn, likeLbl, dlBtn, dlLbl, shareBtn, shareLbl);
-        slide.appendChild(rail);
-        feed.appendChild(slide);
+      auth.onAuthStateChanged((user) => {
+        if (user) enterApp(user);
+        else leaveApp();
       });
-    }
 
-    const saved = loadJSON(SESSION_KEY, null);
-    if (saved) {
-      currentUser = saved;
-      enterApp();
-    }
+      $("logout-btn").onclick = async () => {
+        await auth.signOut();
+      };
+
+      // Navigation
+      function switchPage(page) {
+        currentPage = page;
+        ["home", "upload", "profile"].forEach((p) => {
+          $("page-" + p).classList.toggle("hidden", p !== page);
+        });
+        document.querySelectorAll(".nav-item").forEach((btn) => {
+          btn.classList.toggle("active", btn.dataset.page === page);
+        });
+        if (page === "home") renderHome();
+        if (page === "profile") updateStats();
+      }
+
+      document.querySelectorAll(".nav-item").forEach((btn) => {
+        btn.onclick = () => switchPage(btn.dataset.page);
+      });
+      $("open-profile-btn").onclick = () => switchPage("profile");
+      $("back-home-btn").onclick = () => switchPage("home");
+
+      document.querySelectorAll(".chip").forEach((chip) => {
+        chip.onclick = () => {
+          currentFilter = chip.dataset.filter;
+          document.querySelectorAll(".chip").forEach((c) => c.classList.toggle("active", c === chip));
+          renderHome();
+        };
+      });
+
+      function updateStats() {
+        if (!currentUser) return;
+        const mine = posts.filter((p) => p.userId === currentUser.uid);
+        $("stat-posts").textContent = mine.length;
+        $("stat-likes").textContent = mine.reduce((s, p) => s + ((p.likedBy && p.likedBy.length) || 0), 0);
+        $("stat-downloads").textContent = mine.reduce((s, p) => s + (p.downloads || 0), 0);
+      }
+
+      // Photo Picker
+      function resetUpload() {
+        selectedPhotoDataUrl = "";
+        $("photo-input").value = "";
+        $("preview-img").removeAttribute("src");
+        $("upload-preview-wrap").classList.add("hidden");
+        $("dropzone").classList.remove("hidden");
+        $("upload-error").classList.add("hidden");
+      }
+
+      $("clear-media-btn").onclick = resetUpload;
+
+      $("photo-input").onchange = async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        $("upload-error").classList.add("hidden");
+        try {
+          const dataUrl = await compressPhotoForCloud(file);
+          selectedPhotoDataUrl = dataUrl;
+          $("preview-img").src = dataUrl;
+          $("dropzone").classList.add("hidden");
+          $("upload-preview-wrap").classList.remove("hidden");
+        } catch (ex) {
+          $("upload-error").textContent = ex.message || "Could not load photo.";
+          $("upload-error").classList.remove("hidden");
+        }
+      };
+
+      // Upload Photo to Cloud Firestore
+      $("upload-btn").onclick = async () => {
+        if (isUploading || !currentUser) return;
+        const err = $("upload-error");
+        err.classList.add("hidden");
+
+        const playerName = $("player-name").value.trim();
+        const desc = $("player-desc").value.trim();
+        const sport = $("sport-tag").value;
+
+        if (!selectedPhotoDataUrl) {
+          err.textContent = "Please tap Add Player Photo first.";
+          err.classList.remove("hidden");
+          return;
+        }
+        if (playerName.length < 2) {
+          err.textContent = "Enter at least 2 characters for the player name.";
+          err.classList.remove("hidden");
+          return;
+        }
+
+        isUploading = true;
+        const btn = $("upload-btn");
+        btn.disabled = true;
+        btn.textContent = "Uploading to cloud...";
+
+        try {
+          await db.collection("posts").add({
+            userId: currentUser.uid,
+            authorHandle: currentHandle,
+            playerName,
+            desc,
+            sport,
+            imageDataUrl: selectedPhotoDataUrl,
+            fileName: (playerName.replace(/[^a-z0-9]+/gi, "_") || "player") + ".jpg",
+            likedBy: [],
+            downloads: 0,
+            createdAt: firebase.firestore.FieldValue.serverTimestamp()
+          });
+
+          resetUpload();
+          $("player-name").value = "";
+          $("player-desc").value = "";
+          showToast("Photo published to all phones!");
+          switchPage("home");
+        } catch (ex) {
+          err.textContent = ex.message || "Upload failed. Check Firestore rules and connection.";
+          err.classList.remove("hidden");
+        } finally {
+          isUploading = false;
+          btn.disabled = false;
+          btn.textContent = "Upload Photo";
+        }
+      };
+
+      // Cloud Actions
+      async function toggleLike(post) {
+        if (!currentUser) return;
+        const liked = (post.likedBy || []).includes(currentUser.uid);
+        try {
+          await db.collection("posts").doc(post.id).update({
+            likedBy: liked
+              ? firebase.firestore.FieldValue.arrayRemove(currentUser.uid)
+              : firebase.firestore.FieldValue.arrayUnion(currentUser.uid)
+          });
+        } catch {
+          showToast("Could not update like.");
+        }
+      }
+
+      async function downloadPost(post) {
+        if (!post || !post.imageDataUrl) {
+          showToast("Photo not available.");
+          return;
+        }
+        const a = document.createElement("a");
+        a.href = post.imageDataUrl;
+        a.download = post.fileName || ("PlayerPost_" + post.id + ".jpg");
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        showToast("Photo downloaded!");
+        db.collection("posts").doc(post.id).update({
+          downloads: firebase.firestore.FieldValue.increment(1)
+        }).catch(() => {});
+      }
+
+      // Owner-only delete (enforced in UI, JS, and Firestore rules)
+      function askDelete(post) {
+        if (!currentUser || post.userId !== currentUser.uid) {
+          showToast("Only the owner can delete this photo.");
+          return;
+        }
+        pendingDeleteId = post.id;
+        $("delete-modal").classList.remove("hidden");
+      }
+
+      $("cancel-delete-btn").onclick = () => {
+        pendingDeleteId = null;
+        $("delete-modal").classList.add("hidden");
+      };
+
+      $("confirm-delete-btn").onclick = async () => {
+        const id = pendingDeleteId;
+        pendingDeleteId = null;
+        $("delete-modal").classList.add("hidden");
+        const post = posts.find((p) => p.id === id);
+        if (!post || !currentUser || post.userId !== currentUser.uid) {
+          showToast("Only the owner can delete this photo.");
+          return;
+        }
+        try {
+          await db.collection("posts").doc(id).delete();
+          showToast("Photo deleted for everyone.");
+        } catch {
+          showToast("Only the owner can delete this photo.");
+        }
+      };
+
+      // Share App List Sheet
+      function openShareSheet(post) {
+        activeSharePost = post;
+        $("share-title").textContent = "Share " + post.playerName;
+        $("share-modal").classList.remove("hidden");
+      }
+
+      function closeShareSheet() {
+        $("share-modal").classList.add("hidden");
+        activeSharePost = null;
+      }
+
+      $("close-share-btn").onclick = closeShareSheet;
+      $("cancel-share-btn").onclick = closeShareSheet;
+      $("share-modal").onclick = (e) => {
+        if (e.target === $("share-modal")) closeShareSheet();
+      };
+
+      document.querySelectorAll(".share-option").forEach((opt) => {
+        opt.onclick = async () => {
+          const post = activeSharePost;
+          if (!post) return;
+          const app = opt.dataset.share;
+          const text = post.playerName + " (" + post.sport + ")" + (post.desc ? " - " + post.desc : "") + " #PlayerPost";
+          const enc = encodeURIComponent(text);
+          const urlEnc = encodeURIComponent(window.location.href);
+
+          closeShareSheet();
+
+          if (app === "telegram") {
+            window.open("https://t.me/share/url?url=" + urlEnc + "&text=" + enc, "_blank");
+          } else if (app === "whatsapp") {
+            window.open("https://wa.me/?text=" + enc, "_blank");
+          } else if (app === "facebook") {
+            window.open("https://www.facebook.com/sharer/sharer.php?u=" + urlEnc + "&quote=" + enc, "_blank");
+          } else if (app === "x") {
+            window.open("https://twitter.com/intent/tweet?text=" + enc, "_blank");
+          } else if (app === "sms") {
+            window.location.href = "sms:?&body=" + enc;
+          } else if (app === "email") {
+            window.location.href = "mailto:?subject=" + encodeURIComponent(post.playerName + " - PlayerPost") + "&body=" + enc;
+          } else if (app === "instagram" || app === "more") {
+            if (navigator.share) {
+              try {
+                const file = dataUrlToFile(post.imageDataUrl, post.fileName || "player.jpg");
+                if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                  await navigator.share({ title: post.playerName, text, files: [file] });
+                  return;
+                }
+                await navigator.share({ title: post.playerName, text });
+                return;
+              } catch {}
+            }
+            if (app === "instagram") {
+              downloadPost(post);
+              showToast("Photo saved! Open Instagram to post it.");
+              setTimeout(() => { window.location.href = "instagram://app"; }, 500);
+            } else {
+              showToast("Pick Telegram, WhatsApp, or another app above.");
+            }
+          }
+        };
+      });
+
+      // Render Feed
+      function renderHome() {
+        const feed = $("home-feed");
+        feed.innerHTML = "";
+        const list = posts.filter((p) =>
+          currentFilter === "mine" ? currentUser && p.userId === currentUser.uid : true
+        );
+
+        if (!list.length) {
+          feed.innerHTML =
+            '<div class="empty-state"><h3>No player photos yet</h3><p>Tap Upload to share the first photo with everyone.</p></div>';
+          return;
+        }
+
+        list.forEach((post) => {
+          const isOwner = currentUser && post.userId === currentUser.uid;
+          const likedBy = post.likedBy || [];
+          const isLiked = currentUser && likedBy.includes(currentUser.uid);
+
+          const card = document.createElement("article");
+          card.className = "post-card";
+
+          const head = document.createElement("div");
+          head.className = "post-head";
+          head.innerHTML =
+            '<div class="post-avatar">' + initials(post.authorHandle) + "</div>" +
+            '<div class="post-author"><strong>@' + escapeHtml(post.authorHandle || "player") + "</strong><span>" + timeAgo(post.createdAt) + "</span></div>" +
+            '<span class="sport-pill">' + escapeHtml(post.sport || "Other") + "</span>";
+          card.appendChild(head);
+
+          const frame = document.createElement("div");
+          frame.className = "media-frame";
+          const img = document.createElement("img");
+          img.alt = post.playerName || "Player photo";
+          img.src = post.imageDataUrl || "";
+          frame.appendChild(img);
+          const badge = document.createElement("span");
+          badge.className = "photo-badge";
+          badge.textContent = "PHOTO";
+          frame.appendChild(badge);
+          card.appendChild(frame);
+
+          const info = document.createElement("div");
+          info.className = "post-info";
+          info.innerHTML =
+            "<h3>" + escapeHtml(post.playerName) + "</h3>" +
+            (post.desc ? "<p>" + escapeHtml(post.desc) + "</p>" : "");
+          card.appendChild(info);
+
+          const actions = document.createElement("div");
+          actions.className = "post-actions";
+
+          const left = document.createElement("div");
+          left.className = "action-group";
+
+          const likeBtn = document.createElement("button");
+          likeBtn.type = "button";
+          likeBtn.className = "icon-btn" + (isLiked ? " liked" : "");
+          likeBtn.innerHTML = (isLiked ? "&#9829; " : "&#9825; ") + likedBy.length;
+          likeBtn.onclick = () => toggleLike(post);
+          left.appendChild(likeBtn);
+
+          const shareBtn = document.createElement("button");
+          shareBtn.type = "button";
+          shareBtn.className = "icon-btn";
+          shareBtn.textContent = "Share";
+          shareBtn.onclick = () => openShareSheet(post);
+          left.appendChild(shareBtn);
+
+          if (isOwner) {
+            const delBtn = document.createElement("button");
+            delBtn.type = "button";
+            delBtn.className = "icon-btn danger";
+            delBtn.textContent = "Delete";
+            delBtn.onclick = () => askDelete(post);
+            left.appendChild(delBtn);
+          }
+
+          const dlBtn = document.createElement("button");
+          dlBtn.type = "button";
+          dlBtn.className = "btn btn-soft";
+          dlBtn.style.minHeight = "40px";
+          dlBtn.textContent = "Download";
+          dlBtn.onclick = () => downloadPost(post);
+
+          actions.appendChild(left);
+          actions.appendChild(dlBtn);
+          card.appendChild(actions);
+          feed.appendChild(card);
+        });
+      }
+
+      function escapeHtml(s) {
+        return String(s || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function timeAgo(ts) {
+        let ms = Date.now();
+        if (ts && typeof ts.toMillis === "function") ms = ts.toMillis();
+        else if (typeof ts === "number") ms = ts;
+        const diff = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+        if (diff < 60) return "Just now";
+        if (diff < 3600) return Math.floor(diff / 60) + "m ago";
+        if (diff < 86400) return Math.floor(diff / 3600) + "h ago";
+        return Math.floor(diff / 86400) + "d ago";
+      }
+    })();
   </script>
-</body>
-</html>
-
 </body>
 </html>
