@@ -2,34 +2,29 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>PlayerPost</title>
-  <!-- Firebase Web SDK (compat works in both Chrome & Spck Editor) -->
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <style>
     :root {
-      --bg: #f3f7f5;
+      --primary: #016c50;
+      --primary-dark: #014b38;
+      --primary-light: #e6f4ef;
+      --bg: #f3f6f4;
       --surface: #ffffff;
-      --surface-alt: #e6efea;
-      --primary: #006c50;
-      --primary-dark: #004d39;
-      --primary-soft: #d2f2e5;
-      --accent: #e85d2a;
-      --text: #10201a;
-      --muted: #526860;
-      --border: #d5e2dc;
+      --text: #13221c;
+      --muted: #5d7068;
+      --border: #dde6e2;
       --danger: #c62828;
-      --shadow: 0 8px 24px rgba(0, 46, 33, 0.08);
+      --danger-bg: #fdecec;
+      --shadow: 0 10px 30px rgba(1, 75, 56, 0.12);
+      --radius: 20px;
     }
 
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
-    html, body {
+    body {
       margin: 0;
-      padding: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       background: var(--bg);
       color: var(--text);
       min-height: 100vh;
@@ -37,26 +32,14 @@
 
     .hidden { display: none !important; }
 
-    .sr-only-file {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
-      border: 0;
-    }
-
     /* Auth Screen */
-    .auth-screen {
+    .auth-wrap {
       min-height: 100vh;
       display: flex;
-      justify-content: center;
       align-items: center;
-      padding: 24px 16px;
-      background: linear-gradient(160deg, #003d2d 0%, #006c50 55%, #0a8f6a 100%);
+      justify-content: center;
+      padding: 20px;
+      background: linear-gradient(160deg, #023b2c 0%, #016c50 55%, #0a8f6c 100%);
     }
 
     .auth-card {
@@ -65,146 +48,192 @@
       background: var(--surface);
       border-radius: 28px;
       overflow: hidden;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25);
     }
 
     .auth-hero {
-      padding: 28px 24px 22px;
+      padding: 28px 24px 24px;
+      background: linear-gradient(135deg, #014b38, #02805e);
       color: #fff;
-      background:
-        radial-gradient(circle at 80% 15%, rgba(255, 255, 255, 0.22), transparent 45%),
-        linear-gradient(135deg, #004d39 0%, #007d5c 100%);
     }
 
     .brand-row {
       display: flex;
       align-items: center;
-      gap: 10px;
-      margin-bottom: 14px;
-    }
-
-    .brand-badge {
-      width: 40px;
-      height: 40px;
-      border-radius: 12px;
-      background: rgba(255, 255, 255, 0.18);
-      display: grid;
-      place-items: center;
-    }
-
-    .auth-hero h1 { margin: 0 0 6px; font-size: 26px; letter-spacing: -0.02em; }
-    .auth-hero p { margin: 0; font-size: 14px; opacity: 0.92; line-height: 1.45; }
-
-    .auth-body { padding: 20px 22px 24px; }
-
-    .tabs {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      background: var(--surface-alt);
-      border-radius: 14px;
-      padding: 4px;
+      gap: 12px;
       margin-bottom: 18px;
     }
 
-    .tab-btn {
+    .brand-icon {
+      width: 46px;
+      height: 46px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.16);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .auth-hero h1 {
+      margin: 0 0 8px;
+      font-size: 30px;
+      line-height: 1.12;
+      letter-spacing: -0.02em;
+    }
+
+    .auth-hero p {
+      margin: 0;
+      font-size: 14px;
+      line-height: 1.45;
+      color: rgba(255, 255, 255, 0.88);
+    }
+
+    .auth-body { padding: 22px 24px 26px; }
+
+    .segmented {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: #edf2f0;
+      padding: 4px;
+      border-radius: 14px;
+      margin-bottom: 18px;
+    }
+
+    .seg-btn {
       border: 0;
       background: transparent;
-      padding: 10px;
-      border-radius: 10px;
+      color: var(--muted);
       font-weight: 700;
       font-size: 14px;
-      color: var(--muted);
+      padding: 11px 10px;
+      border-radius: 11px;
       cursor: pointer;
     }
 
-    .tab-btn.active {
-      background: var(--surface);
+    .seg-btn.active {
+      background: #fff;
       color: var(--primary);
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
     }
 
-    .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
-    .field label { font-size: 13px; font-weight: 700; color: var(--text); }
+    .field { margin-bottom: 14px; }
 
-    .field input, .field textarea, .field select {
+    .field label {
+      display: block;
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .field input,
+    .field textarea {
       width: 100%;
-      padding: 13px 14px;
-      border-radius: 14px;
       border: 1.5px solid var(--border);
-      background: #fbfdfc;
+      border-radius: 14px;
+      padding: 13px 14px;
       font-size: 15px;
       color: var(--text);
+      background: #fff;
       outline: none;
       font-family: inherit;
     }
 
-    .field input:focus, .field textarea:focus, .field select:focus {
+    .field input:focus,
+    .field textarea:focus {
       border-color: var(--primary);
-      background: #fff;
+      box-shadow: 0 0 0 3px rgba(1, 108, 80, 0.12);
     }
 
-    .btn {
+    .field textarea {
+      resize: vertical;
+      min-height: 76px;
+    }
+
+    .error-box {
+      background: var(--danger-bg);
+      color: var(--danger);
+      border: 1px solid #f7c5c5;
+      border-radius: 14px;
+      padding: 11px 13px;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 14px;
+      line-height: 1.4;
+    }
+
+    .btn-primary {
+      width: 100%;
+      min-height: 48px;
+      border: 0;
+      border-radius: 14px;
+      background: var(--primary);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 8px;
-      min-height: 48px;
-      padding: 0 18px;
-      border: 0;
-      border-radius: 14px;
-      font-size: 15px;
+    }
+
+    .btn-primary:active { transform: scale(0.985); }
+    .btn-primary:disabled { opacity: 0.65; cursor: not-allowed; }
+
+    .btn-secondary {
+      min-height: 44px;
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      background: #fff;
+      color: var(--text);
+      font-size: 14px;
       font-weight: 700;
+      padding: 0 14px;
       cursor: pointer;
     }
 
-    .btn-primary { width: 100%; background: var(--primary); color: #fff; }
-    .btn-primary:active { background: var(--primary-dark); }
-    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
-    .btn-soft { background: var(--primary-soft); color: var(--primary-dark); }
-    .btn-outline { background: var(--surface); color: var(--text); border: 1.5px solid var(--border); }
-    .btn-danger { background: #fdeaea; color: var(--danger); }
-
-    .error-box {
-      margin-bottom: 12px;
-      padding: 10px 12px;
+    .btn-danger {
+      min-height: 44px;
+      border: 0;
       border-radius: 12px;
-      background: #fdeaea;
-      color: var(--danger);
-      font-size: 13px;
-      font-weight: 600;
+      background: var(--danger);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 700;
+      padding: 0 16px;
+      cursor: pointer;
     }
 
     /* App Shell */
-    .app-shell {
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      padding-bottom: 76px;
-    }
-
     .topbar {
       position: sticky;
       top: 0;
       z-index: 20;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 14px;
+    }
+
+    .topbar-inner {
+      max-width: 600px;
+      margin: 0 auto;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 12px 16px;
-      background: rgba(243, 247, 245, 0.94);
-      backdrop-filter: blur(12px);
-      border-bottom: 1px solid var(--border);
+      gap: 10px;
     }
 
-    .topbar-brand {
+    .top-brand {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 9px;
       font-weight: 800;
-      font-size: 19px;
-      letter-spacing: -0.02em;
+      font-size: 18px;
+      color: var(--primary-dark);
     }
 
-    .topbar-logo {
+    .top-logo {
       width: 34px;
       height: 34px;
       border-radius: 10px;
@@ -214,37 +243,56 @@
       place-items: center;
     }
 
-    .avatar-btn {
-      width: 42px;
-      height: 42px;
-      border-radius: 50%;
-      border: 0;
-      background: var(--primary-soft);
+    .top-user {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .user-chip {
+      font-size: 12px;
+      font-weight: 700;
       color: var(--primary-dark);
-      font-weight: 800;
-      font-size: 14px;
+      background: var(--primary-light);
+      padding: 6px 10px;
+      border-radius: 999px;
+      max-width: 130px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .logout-btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 700;
+      min-height: 36px;
+      padding: 0 11px;
+      border-radius: 10px;
       cursor: pointer;
     }
 
-    .page {
-      width: 100%;
-      max-width: 680px;
+    .container {
+      max-width: 600px;
       margin: 0 auto;
-      padding: 14px 14px 28px;
+      padding: 14px 12px 92px;
     }
 
-    .chip-row {
+    /* Filter Chips */
+    .filter-row {
       display: flex;
       gap: 8px;
-      margin-bottom: 12px;
+      margin-bottom: 14px;
     }
 
     .chip {
       min-height: 40px;
       padding: 0 16px;
-      border-radius: 12px;
-      border: 1px solid var(--border);
-      background: var(--surface);
+      border-radius: 999px;
+      border: 1.5px solid var(--border);
+      background: #fff;
       color: var(--muted);
       font-size: 13px;
       font-weight: 700;
@@ -252,536 +300,541 @@
     }
 
     .chip.active {
-      background: var(--primary-soft);
-      border-color: var(--primary-soft);
-      color: var(--primary-dark);
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
     }
 
-    /* Feed Cards */
-    .post-card {
+    /* Upload Card */
+    .card {
       background: var(--surface);
+      border-radius: var(--radius);
       border: 1px solid var(--border);
-      border-radius: 22px;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.04);
       overflow: hidden;
-      margin-bottom: 16px;
-      box-shadow: var(--shadow);
+      margin-bottom: 14px;
     }
 
-    .post-head {
+    .upload-card { padding: 18px; }
+    .upload-card h2 { margin: 0 0 6px; font-size: 20px; }
+    .upload-sub { margin: 0 0 16px; font-size: 13px; color: var(--muted); }
+
+    .sr-file-input {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .pick-zone {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      min-height: 150px;
+      border: 2px dashed #9fc5b8;
+      border-radius: 16px;
+      background: #f5fbf8;
+      color: var(--primary-dark);
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      padding: 18px;
+      text-align: center;
+      margin-bottom: 12px;
+    }
+
+    .preview-box {
+      position: relative;
+      border-radius: 16px;
+      overflow: hidden;
+      background: #101d18;
+      margin-bottom: 10px;
+    }
+
+    .preview-box img {
+      display: block;
+      width: 100%;
+      max-height: 360px;
+      object-fit: cover;
+    }
+
+    .size-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--primary-dark);
+      background: var(--primary-light);
+      padding: 6px 10px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+
+    .change-photo-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .change-link {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--primary);
+      cursor: pointer;
+      text-decoration: underline;
+    }
+
+    /* Post Cards */
+    .post-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      gap: 10px;
+    }
+
+    .author {
       display: flex;
       align-items: center;
       gap: 10px;
-      padding: 12px 14px;
+      min-width: 0;
     }
 
-    .post-avatar {
+    .avatar {
       width: 38px;
       height: 38px;
       border-radius: 50%;
-      background: var(--primary-soft);
-      color: var(--primary-dark);
+      background: var(--primary);
+      color: #fff;
       font-weight: 800;
-      font-size: 13px;
+      font-size: 15px;
       display: grid;
       place-items: center;
-      flex: 0 0 auto;
+      flex-shrink: 0;
+      text-transform: uppercase;
     }
 
-    .post-author { flex: 1; min-width: 0; }
-    .post-author strong { display: block; font-size: 14px; }
-    .post-author span { font-size: 12px; color: var(--muted); }
+    .author-meta { min-width: 0; }
 
-    .sport-pill {
-      padding: 4px 10px;
-      border-radius: 8px;
-      background: var(--surface-alt);
-      color: var(--primary-dark);
-      font-size: 11px;
-      font-weight: 800;
-    }
-
-    .media-frame {
-      position: relative;
-      margin: 0 12px;
-      border-radius: 16px;
+    .author-name {
+      font-weight: 700;
+      font-size: 14px;
       overflow: hidden;
-      background: var(--surface-alt);
-      height: 310px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
-    .media-frame img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
+    .post-time {
+      font-size: 12px;
+      color: var(--muted);
     }
 
     .photo-badge {
-      position: absolute;
-      top: 10px;
-      right: 10px;
-      padding: 4px 9px;
-      border-radius: 8px;
       font-size: 11px;
       font-weight: 800;
-      color: #fff;
-      background: rgba(0, 0, 0, 0.62);
+      letter-spacing: 0.04em;
+      color: var(--primary-dark);
+      background: var(--primary-light);
+      padding: 5px 9px;
+      border-radius: 999px;
+      flex-shrink: 0;
     }
 
-    .post-info { padding: 12px 16px 8px; }
-    .post-info h3 { margin: 0 0 4px; font-size: 18px; }
-    .post-info p { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.45; }
+    .post-media {
+      width: 100%;
+      background: #e8efec;
+      display: block;
+    }
+
+    .post-media img {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-height: 520px;
+      object-fit: cover;
+      background: #dfe9e5;
+    }
+
+    .post-caption {
+      padding: 12px 14px 4px;
+      font-size: 14px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
 
     .post-actions {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      padding: 6px 12px 12px;
+      padding: 8px 10px 10px;
+      gap: 4px;
       flex-wrap: wrap;
     }
 
-    .action-group { display: flex; align-items: center; gap: 4px; }
+    .actions-left {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
 
-    .icon-btn {
-      min-width: 44px;
-      height: 44px;
+    .action-btn {
+      min-height: 44px;
       border: 0;
-      border-radius: 12px;
       background: transparent;
       color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+      padding: 0 11px;
+      border-radius: 12px;
+      cursor: pointer;
       display: inline-flex;
       align-items: center;
-      justify-content: center;
-      gap: 4px;
-      font-weight: 700;
-      font-size: 13px;
-      cursor: pointer;
-      padding: 0 10px;
+      gap: 6px;
     }
 
-    .icon-btn.liked { color: var(--accent); }
-    .icon-btn.danger { color: var(--danger); }
-
-    /* Upload */
-    .upload-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 24px;
-      padding: 18px;
-      box-shadow: var(--shadow);
-    }
-
-    .dropzone {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      border: 2px dashed rgba(0, 108, 80, 0.45);
-      background: #f8fcfa;
-      border-radius: 18px;
-      padding: 28px 16px;
-      text-align: center;
-      margin-bottom: 16px;
-      cursor: pointer;
-    }
-
-    .add-circle {
-      width: 60px;
-      height: 60px;
-      border-radius: 50%;
-      background: var(--primary-soft);
-      color: var(--primary);
-      display: grid;
-      place-items: center;
-    }
-
-    .preview-wrap {
-      position: relative;
-      border-radius: 16px;
-      overflow: hidden;
-      margin-bottom: 14px;
-      background: var(--surface-alt);
-      height: 280px;
-    }
-
-    .preview-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
-
-    .remove-media {
-      position: absolute;
-      top: 10px;
-      right: 10px;
-      width: 40px;
-      height: 40px;
-      border-radius: 50%;
-      border: 0;
-      background: rgba(0, 0, 0, 0.68);
-      color: #fff;
-      font-size: 20px;
-      cursor: pointer;
-    }
-
-    /* Profile */
-    .profile-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 22px;
-      padding: 18px;
-      margin-bottom: 14px;
-      box-shadow: var(--shadow);
-    }
-
-    .stats-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 10px;
-      margin-top: 14px;
-    }
-
-    .stat-box {
-      background: var(--surface-alt);
-      border-radius: 14px;
-      padding: 12px 8px;
-      text-align: center;
-    }
-
-    .stat-box strong { display: block; font-size: 20px; color: var(--primary-dark); }
-    .stat-box span { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .action-btn:active { background: #edf3f0; }
+    .action-btn.liked { color: #d32f2f; }
+    .action-btn.delete { color: var(--danger); }
 
     .empty-state {
       text-align: center;
-      padding: 48px 20px;
+      padding: 46px 24px;
+      background: #fff;
+      border-radius: var(--radius);
+      border: 1px dashed var(--border);
       color: var(--muted);
     }
-    .empty-state h3 { color: var(--text); margin: 8px 0; }
 
-    /* Bottom Navigation */
+    .empty-state h3 { margin: 8px 0 6px; color: var(--text); }
+    .empty-state p { margin: 0; font-size: 14px; }
+
+    /* Bottom Nav */
     .bottom-nav {
       position: fixed;
+      bottom: 0;
       left: 0;
       right: 0;
-      bottom: 0;
-      z-index: 30;
-      height: 68px;
-      background: var(--surface);
+      z-index: 25;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(10px);
       border-top: 1px solid var(--border);
-      display: grid;
-      grid-template-columns: 1fr 1fr;
+      padding: 6px 12px calc(6px + env(safe-area-inset-bottom));
     }
 
-    .nav-item {
+    .bottom-nav-inner {
+      max-width: 600px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .nav-btn {
+      min-height: 48px;
       border: 0;
+      border-radius: 14px;
       background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
       display: flex;
-      flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 4px;
-      color: var(--muted);
-      font-size: 12px;
-      font-weight: 700;
+      gap: 7px;
       cursor: pointer;
     }
 
-    .nav-item.active { color: var(--primary); }
+    .nav-btn.active {
+      background: var(--primary-light);
+      color: var(--primary-dark);
+    }
 
-    /* Modals */
-    .modal-backdrop {
+    /* Modals / Bottom Sheet */
+    .backdrop {
       position: fixed;
       inset: 0;
-      z-index: 60;
-      background: rgba(0, 0, 0, 0.55);
+      z-index: 50;
+      background: rgba(0, 0, 0, 0.5);
       display: flex;
       align-items: flex-end;
       justify-content: center;
       padding: 12px;
     }
 
-    .modal-backdrop.center { align-items: center; }
+    .backdrop.center { align-items: center; }
 
-    .share-sheet {
+    .sheet {
       width: 100%;
       max-width: 480px;
-      background: var(--surface);
+      background: #fff;
       border-radius: 24px;
       padding: 18px 18px 20px;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
     }
 
-    .share-sheet-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 14px;
+    .sheet-title {
+      font-size: 17px;
+      font-weight: 800;
+      margin: 0 0 14px;
     }
-
-    .share-sheet-header h3 { margin: 0; font-size: 17px; }
 
     .share-grid {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      gap: 12px 8px;
+      gap: 10px;
       margin-bottom: 14px;
     }
 
-    .share-option {
+    .share-item {
+      border: 0;
+      background: #f6f9f7;
+      border-radius: 16px;
+      padding: 12px 6px;
+      cursor: pointer;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 6px;
-      border: 0;
-      background: transparent;
-      color: var(--text);
+      gap: 7px;
       font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      padding: 6px 4px;
-      border-radius: 14px;
+      font-weight: 700;
+      color: var(--text);
     }
 
-    .share-option:active { background: var(--surface-alt); }
+    .share-item:active { transform: scale(0.96); }
 
-    .share-icon {
-      width: 52px;
-      height: 52px;
-      border-radius: 16px;
-      color: #fff;
+    .share-dot {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
       display: grid;
       place-items: center;
+      color: #fff;
       font-weight: 800;
-      font-size: 17px;
+      font-size: 14px;
     }
 
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+    /* Toast */
     .toast {
       position: fixed;
       left: 50%;
       bottom: 84px;
       transform: translateX(-50%);
-      z-index: 80;
-      background: #10201a;
+      z-index: 60;
+      background: #13221c;
       color: #fff;
-      padding: 11px 18px;
-      border-radius: 12px;
-      font-size: 14px;
+      font-size: 13px;
       font-weight: 600;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+      padding: 11px 16px;
+      border-radius: 999px;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.24);
       max-width: 90vw;
       text-align: center;
     }
+
+    .spinner {
+      width: 16px;
+      height: 16px;
+      border: 2.5px solid rgba(255, 255, 255, 0.35);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
   </style>
 </head>
 <body>
 
   <!-- AUTH SCREEN -->
-  <section id="auth-screen" class="auth-screen">
+  <div id="authScreen" class="auth-wrap">
     <div class="auth-card">
       <div class="auth-hero">
         <div class="brand-row">
-          <div class="brand-badge">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-              <rect x="3" y="3" width="18" height="18" rx="4"/>
-              <circle cx="8.5" cy="8.5" r="1.5"/>
-              <path d="M21 15l-5-5L5 21"/>
+          <div class="brand-icon" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="4"></rect>
+              <circle cx="8.5" cy="8.5" r="1.5"></circle>
+              <path d="M21 15l-5-5L5 21"></path>
             </svg>
           </div>
-          <strong>PlayerPost</strong>
+          <strong style="font-size: 19px;">PlayerPost</strong>
         </div>
         <h1>Share Across Every Phone</h1>
         <p>Post player photos synced live in the cloud, download images, and share to Telegram, Instagram, and more.</p>
       </div>
+
       <div class="auth-body">
-        <div class="tabs">
-          <button type="button" id="tab-login" class="tab-btn active">Log In</button>
-          <button type="button" id="tab-signup" class="tab-btn">Sign Up</button>
+        <div class="segmented" role="tablist">
+          <button type="button" id="tabLogin" class="seg-btn active">Log In</button>
+          <button type="button" id="tabSignup" class="seg-btn">Sign Up</button>
         </div>
-        <div id="auth-error" class="error-box hidden"></div>
-        <form id="auth-form" novalidate>
+
+        <div id="authError" class="error-box hidden"></div>
+
+        <form id="authForm" novalidate>
           <div class="field">
-            <label for="auth-username">Username</label>
-            <input id="auth-username" type="text" autocomplete="username" placeholder="e.g. alex_striker" />
+            <label for="authUsername">Username</label>
+            <input id="authUsername" type="text" autocomplete="username" placeholder="e.g. andu" />
           </div>
           <div class="field">
-            <label for="auth-password">Password</label>
-            <input id="auth-password" type="password" autocomplete="current-password" placeholder="At least 6 characters" />
+            <label for="authPassword">Password</label>
+            <input id="authPassword" type="password" autocomplete="current-password" placeholder="At least 6 characters" />
           </div>
-          <button type="submit" id="auth-submit" class="btn btn-primary">Log In to PlayerPost</button>
+          <button type="submit" id="authSubmitBtn" class="btn-primary">Log In</button>
         </form>
       </div>
     </div>
-  </section>
+  </div>
 
   <!-- MAIN APP -->
-  <div id="app-shell" class="app-shell hidden">
+  <div id="appScreen" class="hidden">
     <header class="topbar">
-      <div class="topbar-brand">
-        <div class="topbar-logo">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-            <rect x="3" y="3" width="18" height="18" rx="4"/>
-            <circle cx="8.5" cy="8.5" r="1.5"/>
-            <path d="M21 15l-5-5L5 21"/>
-          </svg>
-        </div>
-        <span>PlayerPost</span>
-      </div>
-      <button type="button" id="open-profile-btn" class="avatar-btn" title="Profile">PP</button>
-    </header>
-
-    <!-- HOME PAGE -->
-    <main id="page-home" class="page">
-      <div class="chip-row">
-        <button type="button" class="chip active" data-filter="all">All Photos</button>
-        <button type="button" class="chip" data-filter="mine">My Posts</button>
-      </div>
-      <div id="home-feed"></div>
-    </main>
-
-    <!-- UPLOAD PHOTO PAGE -->
-    <main id="page-upload" class="page hidden">
-      <div class="upload-card">
-        <h2 style="margin:0 0 4px;">New Player Photo</h2>
-        <p style="margin:0 0 16px;color:var(--muted);font-size:14px;">Photos sync live so everyone can see and download them.</p>
-
-        <input id="photo-input" class="sr-only-file" type="file" accept="image/*" />
-
-        <div id="upload-preview-wrap" class="preview-wrap hidden">
-          <img id="preview-img" alt="Selected player photo" />
-          <button type="button" id="clear-media-btn" class="remove-media" aria-label="Remove photo">&times;</button>
-        </div>
-
-        <label for="photo-input" id="dropzone" class="dropzone">
-          <div class="add-circle">
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
-              <path d="M12 5v14M5 12h14"/>
+      <div class="topbar-inner">
+        <div class="top-brand">
+          <div class="top-logo" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="4"></rect>
+              <circle cx="8.5" cy="8.5" r="1.5"></circle>
+              <path d="M21 15l-5-5L5 21"></path>
             </svg>
           </div>
-          <strong>Add Player Photo</strong>
-          <span style="font-size:13px;color:var(--muted);">Tap to choose a picture from your phone</span>
-        </label>
-
-        <div id="upload-error" class="error-box hidden"></div>
-
-        <form id="upload-form" novalidate>
-          <div class="field">
-            <label for="player-name">Player Name</label>
-            <input id="player-name" type="text" maxlength="60" placeholder="e.g. Marcus Vance" />
-          </div>
-          <div class="field">
-            <label for="sport-tag">Sport</label>
-            <select id="sport-tag">
-              <option value="Football">Football</option>
-              <option value="Basketball">Basketball</option>
-              <option value="Cricket">Cricket</option>
-              <option value="Tennis">Tennis</option>
-              <option value="Athletics">Athletics</option>
-              <option value="Other">Other</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="player-desc">Description</label>
-            <textarea id="player-desc" rows="3" maxlength="500" placeholder="Match moment, stats, or shoutout..."></textarea>
-          </div>
-          <button type="button" id="upload-btn" class="btn btn-primary">Upload Photo</button>
-        </form>
-      </div>
-    </main>
-
-    <!-- PROFILE PAGE -->
-    <main id="page-profile" class="page hidden">
-      <div class="profile-card">
-        <div style="display:flex;align-items:center;gap:14px;">
-          <div id="profile-avatar" class="post-avatar" style="width:56px;height:56px;font-size:20px;">PP</div>
-          <div>
-            <h2 id="profile-name" style="margin:0 0 2px;">@player</h2>
-            <span style="font-size:13px;color:var(--muted);">Cloud Synced Account</span>
-          </div>
+          <span>PlayerPost</span>
         </div>
-        <div class="stats-grid">
-          <div class="stat-box"><strong id="stat-posts">0</strong><span>Photos</span></div>
-          <div class="stat-box"><strong id="stat-likes">0</strong><span>Likes</span></div>
-          <div class="stat-box"><strong id="stat-downloads">0</strong><span>Downloads</span></div>
+        <div class="top-user">
+          <span id="userChip" class="user-chip"></span>
+          <button type="button" id="logoutBtn" class="logout-btn">Log Out</button>
         </div>
       </div>
-      <div class="profile-card" style="display:flex;flex-direction:column;gap:10px;">
-        <button type="button" id="back-home-btn" class="btn btn-soft">Back to Home</button>
-        <button type="button" id="logout-btn" class="btn btn-danger">Log Out</button>
-      </div>
+    </header>
+
+    <main class="container">
+      <!-- FEED VIEW -->
+      <section id="feedView">
+        <div class="filter-row">
+          <button type="button" id="filterAll" class="chip active">All</button>
+          <button type="button" id="filterMine" class="chip">My Posts</button>
+        </div>
+
+        <div id="feedError" class="error-box hidden"></div>
+        <div id="feedList"></div>
+      </section>
+
+      <!-- UPLOAD VIEW -->
+      <section id="uploadView" class="hidden">
+        <div class="card upload-card">
+          <h2>Post a Photo</h2>
+          <p class="upload-sub">Fast auto-compressed upload synced live to every phone.</p>
+
+          <div id="uploadError" class="error-box hidden"></div>
+
+          <input id="photoInput" class="sr-file-input" type="file" accept="image/*" />
+
+          <label id="pickZone" for="photoInput" class="pick-zone">
+            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="17 8 12 3 7 8"></polyline>
+              <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+            <span>Tap to choose a photo</span>
+          </label>
+
+          <div id="previewWrap" class="hidden">
+            <div class="preview-box">
+              <img id="previewImg" alt="Selected photo preview" />
+            </div>
+            <div class="change-photo-row">
+              <span id="sizeBadge" class="size-badge">Preparing photo…</span>
+              <label for="photoInput" class="change-link">Change photo</label>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="captionInput">Caption (optional)</label>
+            <textarea id="captionInput" placeholder="Write something about this player photo..."></textarea>
+          </div>
+
+          <button type="button" id="publishBtn" class="btn-primary">Post Photo</button>
+        </div>
+      </section>
     </main>
 
-    <!-- BOTTOM NAV -->
-    <nav class="bottom-nav">
-      <button type="button" class="nav-item active" data-page="home">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3 4 9v12h5v-7h6v7h5V9z"/></svg>
-        <span>Home</span>
-      </button>
-      <button type="button" class="nav-item" data-page="upload">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
-          <rect x="3" y="3" width="18" height="18" rx="4"/>
-          <path d="M12 8v8M8 12h8"/>
-        </svg>
-        <span>Upload</span>
-      </button>
+    <nav class="bottom-nav" aria-label="Primary navigation">
+      <div class="bottom-nav-inner">
+        <button type="button" id="navFeed" class="nav-btn active">Feed</button>
+        <button type="button" id="navUpload" class="nav-btn">Post Photo</button>
+      </div>
     </nav>
   </div>
 
-  <!-- SHARE APP LIST SHEET -->
-  <div id="share-modal" class="modal-backdrop hidden">
-    <div class="share-sheet">
-      <div class="share-sheet-header">
-        <h3 id="share-title">Share Photo</h3>
-        <button type="button" id="close-share-btn" class="icon-btn" aria-label="Close">&times;</button>
-      </div>
+  <!-- SHARE SHEET -->
+  <div id="shareModal" class="backdrop hidden" role="dialog" aria-modal="true" aria-label="Share photo">
+    <div class="sheet">
+      <h3 class="sheet-title">Share to an app</h3>
       <div class="share-grid">
-        <button type="button" class="share-option" data-share="telegram">
-          <div class="share-icon" style="background:#26A5E4;">TG</div>
-          <span>Telegram</span>
+        <button type="button" class="share-item" data-share="telegram">
+          <span class="share-dot" style="background:#229ED9;">TG</span>Telegram
         </button>
-        <button type="button" class="share-option" data-share="instagram">
-          <div class="share-icon" style="background:linear-gradient(45deg,#f09433,#dc2743,#bc1888);">IG</div>
-          <span>Instagram</span>
+        <button type="button" class="share-item" data-share="instagram">
+          <span class="share-dot" style="background:linear-gradient(135deg,#f58529,#dd2a7b,#8134af);">IG</span>Instagram
         </button>
-        <button type="button" class="share-option" data-share="whatsapp">
-          <div class="share-icon" style="background:#25D366;">WA</div>
-          <span>WhatsApp</span>
+        <button type="button" class="share-item" data-share="whatsapp">
+          <span class="share-dot" style="background:#25D366;">WA</span>WhatsApp
         </button>
-        <button type="button" class="share-option" data-share="facebook">
-          <div class="share-icon" style="background:#1877F2;">FB</div>
-          <span>Facebook</span>
+        <button type="button" class="share-item" data-share="facebook">
+          <span class="share-dot" style="background:#1877F2;">FB</span>Facebook
         </button>
-        <button type="button" class="share-option" data-share="x">
-          <div class="share-icon" style="background:#111111;">X</div>
-          <span>X</span>
+        <button type="button" class="share-item" data-share="x">
+          <span class="share-dot" style="background:#111111;">X</span>X
         </button>
-        <button type="button" class="share-option" data-share="sms">
-          <div class="share-icon" style="background:#006c50;">SMS</div>
-          <span>Messages</span>
+        <button type="button" class="share-item" data-share="sms">
+          <span class="share-dot" style="background:#016c50;">SMS</span>Messages
         </button>
-        <button type="button" class="share-option" data-share="email">
-          <div class="share-icon" style="background:#5c6bc0;">@</div>
-          <span>Email</span>
+        <button type="button" class="share-item" data-share="email">
+          <span class="share-dot" style="background:#5f6368;">@</span>Email
         </button>
-        <button type="button" class="share-option" data-share="more">
-          <div class="share-icon" style="background:#526860;">•••</div>
-          <span>More</span>
+        <button type="button" class="share-item" data-share="more">
+          <span class="share-dot" style="background:#3b4b44;">•••</span>More
         </button>
       </div>
-      <button type="button" id="cancel-share-btn" class="btn btn-outline" style="width:100%;">Cancel</button>
+      <button type="button" id="closeShareBtn" class="btn-secondary" style="width:100%;">Cancel</button>
     </div>
   </div>
 
   <!-- DELETE CONFIRM MODAL -->
-  <div id="delete-modal" class="modal-backdrop center hidden">
-    <div class="share-sheet" style="max-width:360px;">
-      <h3 style="margin:0 0 8px;">Delete this photo?</h3>
-      <p style="margin:0 0 18px;font-size:14px;color:var(--muted);">This removes your photo for everyone on PlayerPost.</p>
-      <div style="display:flex;gap:10px;">
-        <button type="button" id="cancel-delete-btn" class="btn btn-outline" style="flex:1;">Cancel</button>
-        <button type="button" id="confirm-delete-btn" class="btn btn-danger" style="flex:1;">Delete</button>
+  <div id="deleteModal" class="backdrop center hidden" role="dialog" aria-modal="true" aria-label="Confirm delete">
+    <div class="sheet" style="max-width:360px;">
+      <h3 class="sheet-title" style="margin-bottom:8px;">Delete this photo?</h3>
+      <p style="margin:0; font-size:14px; color:var(--muted);">This will permanently remove your photo for everyone.</p>
+      <div class="modal-actions">
+        <button type="button" id="cancelDeleteBtn" class="btn-secondary">Cancel</button>
+        <button type="button" id="confirmDeleteBtn" class="btn-danger">Delete</button>
       </div>
     </div>
   </div>
 
   <div id="toast" class="toast hidden"></div>
+
+  <!-- Firebase v10 compat SDK (works in Chrome, GitHub Pages & WebViews) -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
   <script>
     (function () {
@@ -799,565 +852,697 @@
       const auth = firebase.auth();
       const db = firebase.firestore();
 
-      const $ = (id) => document.getElementById(id);
+      // Fast upload compression targets (3-4x faster over mobile 4G)
+      const FAST_MAX_DIM = 800;
+      const FAST_TARGET_CHARS = 180000; // ~135 KB image bytes
+      const HARD_MAX_CHARS = 380000;    // fallback cap well under Firestore 1 MB limit
+      const FEED_LIMIT = 40;
 
+      // State
       let authMode = "login";
       let currentUser = null;
-      let currentHandle = "";
       let currentFilter = "all";
-      let currentPage = "home";
-      let posts = [];
-      let unsubscribePosts = null;
-      let selectedPhotoDataUrl = "";
+      let allPosts = [];
+      let unsubscribeFeed = null;
+
+      let preparedDataUrl = "";
+      let isCompressing = false;
       let isUploading = false;
+      let compressionJobId = 0;
+
       let activeSharePost = null;
-      let pendingDeleteId = null;
+      let pendingDeletePost = null;
+      let toastTimer = null;
 
+      // Elements
+      const el = (id) => document.getElementById(id);
+      const authScreen = el("authScreen");
+      const appScreen = el("appScreen");
+      const tabLogin = el("tabLogin");
+      const tabSignup = el("tabSignup");
+      const authForm = el("authForm");
+      const authUsername = el("authUsername");
+      const authPassword = el("authPassword");
+      const authSubmitBtn = el("authSubmitBtn");
+      const authError = el("authError");
+
+      const userChip = el("userChip");
+      const logoutBtn = el("logoutBtn");
+      const feedView = el("feedView");
+      const uploadView = el("uploadView");
+      const navFeed = el("navFeed");
+      const navUpload = el("navUpload");
+      const filterAll = el("filterAll");
+      const filterMine = el("filterMine");
+      const feedError = el("feedError");
+      const feedList = el("feedList");
+
+      const photoInput = el("photoInput");
+      const pickZone = el("pickZone");
+      const previewWrap = el("previewWrap");
+      const previewImg = el("previewImg");
+      const sizeBadge = el("sizeBadge");
+      const captionInput = el("captionInput");
+      const uploadError = el("uploadError");
+      const publishBtn = el("publishBtn");
+
+      const shareModal = el("shareModal");
+      const closeShareBtn = el("closeShareBtn");
+      const deleteModal = el("deleteModal");
+      const cancelDeleteBtn = el("cancelDeleteBtn");
+      const confirmDeleteBtn = el("confirmDeleteBtn");
+      const toastEl = el("toast");
+
+      // Helpers
       function showToast(msg) {
-        const el = $("toast");
-        el.textContent = msg;
-        el.classList.remove("hidden");
-        clearTimeout(showToast._t);
-        showToast._t = setTimeout(() => el.classList.add("hidden"), 2600);
+        toastEl.textContent = msg;
+        toastEl.classList.remove("hidden");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.add("hidden"), 2600);
       }
 
-      function initials(name) {
-        return (name || "PP")
-          .replace(/^@/, "")
-          .split(/[_\s.]+/)
-          .filter(Boolean)
-          .slice(0, 2)
-          .map((p) => p[0].toUpperCase())
-          .join("") || "PP";
+      function showBox(box, msg) {
+        if (!msg) {
+          box.textContent = "";
+          box.classList.add("hidden");
+        } else {
+          box.textContent = msg;
+          box.classList.remove("hidden");
+        }
       }
 
-      function sanitizeUsername(raw) {
-        return (raw || "").trim().toLowerCase().replace(/[^a-z0-9_.]/g, "");
+      function escapeHtml(str) {
+        return String(str || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
       }
 
-      function usernameToEmail(handle) {
-        return handle + "@playerpost.app";
+      function safeUsername(raw) {
+        return String(raw || "")
+          .trim()
+          .toLowerCase()
+          .replace(/[^a-z0-9._-]/g, "");
       }
 
-      // Compresses photo so base64 Data URL fits safely inside a 1 MB Firestore doc
-      function compressPhotoForCloud(file) {
-        return new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onerror = () => reject(new Error("Could not read photo."));
-          reader.onload = () => {
-            const img = new Image();
-            img.onerror = () => reject(new Error("Unsupported image file."));
-            img.onload = () => {
-              try {
-                let maxSide = 960;
-                let quality = 0.78;
-                let dataUrl = "";
-                for (let attempt = 0; attempt < 6; attempt++) {
-                  const scale = Math.min(1, maxSide / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
-                  const w = Math.max(1, Math.round(img.naturalWidth * scale));
-                  const h = Math.max(1, Math.round(img.naturalHeight * scale));
-                  const canvas = document.createElement("canvas");
-                  canvas.width = w;
-                  canvas.height = h;
-                  canvas.getContext("2d").drawImage(img, 0, 0, w, h);
-                  dataUrl = canvas.toDataURL("image/jpeg", quality);
-                  if (dataUrl.length <= 650000) break;
-                  quality = Math.max(0.4, quality - 0.12);
-                  maxSide = Math.round(maxSide * 0.8);
-                }
-                if (dataUrl.length > 850000) {
-                  reject(new Error("Image is too large even after compression. Try a smaller photo."));
-                } else {
-                  resolve(dataUrl);
-                }
-              } catch {
-                reject(new Error("Could not process this photo."));
-              }
-            };
-            img.src = reader.result;
-          };
-          reader.readAsDataURL(file);
-        });
+      function usernameToEmail(username) {
+        return username + "@playerpost.app";
       }
 
-      function dataUrlToFile(dataUrl, fileName) {
+      function displayNameFromUser(user) {
+        if (!user) return "player";
+        if (user.displayName) return user.displayName;
+        if (user.email) return user.email.split("@")[0];
+        return "player";
+      }
+
+      function formatTime(ts) {
+        if (!ts) return "Just now";
+        const date = typeof ts.toDate === "function" ? ts.toDate() : new Date(ts);
+        const diffSec = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
+        if (diffSec < 60) return "Just now";
+        if (diffSec < 3600) return Math.floor(diffSec / 60) + "m ago";
+        if (diffSec < 86400) return Math.floor(diffSec / 3600) + "h ago";
+        if (diffSec < 604800) return Math.floor(diffSec / 86400) + "d ago";
+        return date.toLocaleDateString();
+      }
+
+      function friendlyAuthError(err) {
+        const code = err && err.code ? err.code : "";
+        if (code === "auth/operation-not-allowed") {
+          return "Email/Password sign-in is disabled in Firebase Console. Enable it under Authentication → Sign-in method.";
+        }
+        if (code === "auth/configuration-not-found") {
+          return "Firebase Authentication is not set up yet. Open Firebase Console → Build → Authentication → Get started.";
+        }
+        if (code === "auth/unauthorized-domain") {
+          return "Add " + location.hostname + " in Firebase Console → Authentication → Settings → Authorized domains.";
+        }
+        if (code === "auth/email-already-in-use") {
+          return "That username is already taken. Try logging in or pick another username.";
+        }
+        if (code === "auth/wrong-password" || code === "auth/invalid-credential" || code === "auth/user-not-found") {
+          return "Wrong username or password.";
+        }
+        if (code === "auth/weak-password") {
+          return "Password must be at least 6 characters.";
+        }
+        if (code === "auth/network-request-failed") {
+          return "Network error. Check your internet connection and try again.";
+        }
+        return err && err.message ? err.message : "Authentication failed.";
+      }
+
+      function setButtonBusy(btn, busy, label) {
+        btn.disabled = busy;
+        if (busy) {
+          btn.innerHTML = '<span class="spinner"></span><span>' + escapeHtml(label) + '</span>';
+        } else {
+          btn.textContent = label;
+        }
+      }
+
+      // Fast background JPEG compression
+      async function compressImageFast(file) {
+        let width = 0;
+        let height = 0;
+        let source = null;
+        let cleanup = () => {};
+
+        if (window.createImageBitmap) {
+          const bitmap = await createImageBitmap(file);
+          width = bitmap.width;
+          height = bitmap.height;
+          source = bitmap;
+          cleanup = () => { if (bitmap.close) bitmap.close(); };
+        } else {
+          const objUrl = URL.createObjectURL(file);
+          const img = await new Promise((resolve, reject) => {
+            const i = new Image();
+            i.onload = () => resolve(i);
+            i.onerror = () => reject(new Error("Could not read this image."));
+            i.src = objUrl;
+          });
+          width = img.naturalWidth || img.width;
+          height = img.naturalHeight || img.height;
+          source = img;
+          cleanup = () => URL.revokeObjectURL(objUrl);
+        }
+
+        try {
+          const canvas = document.createElement("canvas");
+          const ctx = canvas.getContext("2d");
+
+          const steps = [
+            { maxDim: FAST_MAX_DIM, q: 0.65 },
+            { maxDim: 720, q: 0.56 },
+            { maxDim: 640, q: 0.50 },
+            { maxDim: 540, q: 0.45 }
+          ];
+
+          let result = "";
+          for (const step of steps) {
+            const scale = Math.min(1, step.maxDim / Math.max(width, height));
+            const w = Math.max(1, Math.round(width * scale));
+            const h = Math.max(1, Math.round(height * scale));
+            canvas.width = w;
+            canvas.height = h;
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(source, 0, 0, w, h);
+
+            result = canvas.toDataURL("image/jpeg", step.q);
+            if (result.length <= FAST_TARGET_CHARS) break;
+          }
+
+          if (result.length > HARD_MAX_CHARS) {
+            throw new Error("Photo is still too large. Please pick a smaller image.");
+          }
+          return result;
+        } finally {
+          cleanup();
+        }
+      }
+
+      function dataUrlKb(dataUrl) {
+        return Math.round((dataUrl.length * 0.75) / 1024);
+      }
+
+      function dataUrlToFile(dataUrl, filename) {
         const parts = dataUrl.split(",");
         const mimeMatch = parts[0].match(/:(.*?);/);
         const mime = mimeMatch ? mimeMatch[1] : "image/jpeg";
         const binary = atob(parts[1]);
-        const arr = new Uint8Array(binary.length);
-        for (let i = 0; i < binary.length; i++) arr[i] = binary.charCodeAt(i);
-        return new File([arr], fileName, { type: mime });
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        return new File([bytes], filename, { type: mime });
       }
 
-      // Auth UI
+      // Auth mode switching
       function setAuthMode(mode) {
         authMode = mode;
-        $("tab-login").classList.toggle("active", mode === "login");
-        $("tab-signup").classList.toggle("active", mode === "signup");
-        $("auth-submit").textContent = mode === "login" ? "Log In to PlayerPost" : "Create Account";
-        $("auth-error").classList.add("hidden");
+        tabLogin.classList.toggle("active", mode === "login");
+        tabSignup.classList.toggle("active", mode === "signup");
+        authSubmitBtn.textContent = mode === "login" ? "Log In" : "Create Account";
+        showBox(authError, "");
       }
 
-      $("tab-login").onclick = () => setAuthMode("login");
-      $("tab-signup").onclick = () => setAuthMode("signup");
+      tabLogin.addEventListener("click", () => setAuthMode("login"));
+      tabSignup.addEventListener("click", () => setAuthMode("signup"));
 
-      $("auth-form").onsubmit = async (e) => {
+      authForm.addEventListener("submit", async (e) => {
         e.preventDefault();
-        const err = $("auth-error");
-        err.classList.add("hidden");
+        showBox(authError, "");
 
-        const handle = sanitizeUsername($("auth-username").value);
-        const password = $("auth-password").value;
+        const rawUser = authUsername.value.trim();
+        const username = safeUsername(rawUser);
+        const password = authPassword.value;
 
-        if (handle.length < 3) {
-          err.textContent = "Username must be at least 3 letters or numbers.";
-          err.classList.remove("hidden");
+        if (!username || username.length < 3) {
+          showBox(authError, "Username must be at least 3 letters or numbers.");
           return;
         }
-        if (password.length < 6) {
-          err.textContent = "Password must be at least 6 characters.";
-          err.classList.remove("hidden");
+        if (!password || password.length < 6) {
+          showBox(authError, "Password must be at least 6 characters.");
           return;
         }
 
-        const btn = $("auth-submit");
-        btn.disabled = true;
-        const email = usernameToEmail(handle);
+        const email = usernameToEmail(username);
+        setButtonBusy(authSubmitBtn, true, authMode === "login" ? "Logging in..." : "Creating account...");
 
         try {
           if (authMode === "signup") {
             const cred = await auth.createUserWithEmailAndPassword(email, password);
-            await cred.user.updateProfile({ displayName: handle });
+            await cred.user.updateProfile({ displayName: username });
+            userChip.textContent = "@" + username;
           } else {
             await auth.signInWithEmailAndPassword(email, password);
           }
-        } catch (ex) {
-          err.textContent = friendlyAuthError(ex);
-          err.classList.remove("hidden");
+          authPassword.value = "";
+        } catch (err) {
+          showBox(authError, friendlyAuthError(err));
         } finally {
-          btn.disabled = false;
+          setButtonBusy(authSubmitBtn, false, authMode === "login" ? "Log In" : "Create Account");
         }
-      };
-
-      function friendlyAuthError(ex) {
-        const code = (ex && ex.code) || "";
-        if (code === "auth/email-already-in-use") return "That username is already taken. Switch to Log In.";
-        if (code === "auth/invalid-credential" || code === "auth/wrong-password" || code === "auth/user-not-found") {
-          return "Wrong username or password (or switch to Sign Up).";
-        }
-        if (code === "auth/weak-password") return "Password must be at least 6 characters.";
-        if (code === "auth/network-request-failed") return "Network error. Check your internet connection.";
-        return (ex && ex.message) || "Could not sign in.";
-      }
-
-      function subscribeToFeed() {
-        if (unsubscribePosts) unsubscribePosts();
-        $("home-feed").innerHTML = '<div class="empty-state"><p>Loading cloud feed...</p></div>';
-        unsubscribePosts = db.collection("posts")
-          .orderBy("createdAt", "desc")
-          .onSnapshot(
-            (snapshot) => {
-              posts = snapshot.docs.map((doc) => Object.assign({ id: doc.id }, doc.data()));
-              if (currentPage === "home") renderHome();
-              if (currentPage === "profile") updateStats();
-            },
-            (error) => {
-              $("home-feed").innerHTML =
-                '<div class="empty-state"><h3>Cannot load feed</h3><p>' +
-                escapeHtml(error.message || "Check your Firestore rules.") +
-                "</p></div>";
-            }
-          );
-      }
-
-      function enterApp(user) {
-        currentUser = user;
-        currentHandle = user.displayName || (user.email ? user.email.split("@")[0] : "player");
-        $("auth-screen").classList.add("hidden");
-        $("app-shell").classList.remove("hidden");
-        $("open-profile-btn").textContent = initials(currentHandle);
-        $("profile-avatar").textContent = initials(currentHandle);
-        $("profile-name").textContent = "@" + currentHandle;
-        subscribeToFeed();
-        switchPage("home");
-      }
-
-      function leaveApp() {
-        if (unsubscribePosts) { unsubscribePosts(); unsubscribePosts = null; }
-        currentUser = null;
-        currentHandle = "";
-        posts = [];
-        $("app-shell").classList.add("hidden");
-        $("auth-screen").classList.remove("hidden");
-        $("auth-password").value = "";
-      }
-
-      auth.onAuthStateChanged((user) => {
-        if (user) enterApp(user);
-        else leaveApp();
       });
 
-      $("logout-btn").onclick = async () => {
-        await auth.signOut();
-      };
+      logoutBtn.addEventListener("click", async () => {
+        try {
+          await auth.signOut();
+        } catch (err) {
+          showToast("Could not log out.");
+        }
+      });
 
       // Navigation
-      function switchPage(page) {
-        currentPage = page;
-        ["home", "upload", "profile"].forEach((p) => {
-          $("page-" + p).classList.toggle("hidden", p !== page);
-        });
-        document.querySelectorAll(".nav-item").forEach((btn) => {
-          btn.classList.toggle("active", btn.dataset.page === page);
-        });
-        if (page === "home") renderHome();
-        if (page === "profile") updateStats();
+      function showView(view) {
+        const isFeed = view === "feed";
+        feedView.classList.toggle("hidden", !isFeed);
+        uploadView.classList.toggle("hidden", isFeed);
+        navFeed.classList.toggle("active", isFeed);
+        navUpload.classList.toggle("active", !isFeed);
+        window.scrollTo({ top: 0, behavior: "smooth" });
       }
 
-      document.querySelectorAll(".nav-item").forEach((btn) => {
-        btn.onclick = () => switchPage(btn.dataset.page);
-      });
-      $("open-profile-btn").onclick = () => switchPage("profile");
-      $("back-home-btn").onclick = () => switchPage("home");
+      navFeed.addEventListener("click", () => showView("feed"));
+      navUpload.addEventListener("click", () => showView("upload"));
 
-      document.querySelectorAll(".chip").forEach((chip) => {
-        chip.onclick = () => {
-          currentFilter = chip.dataset.filter;
-          document.querySelectorAll(".chip").forEach((c) => c.classList.toggle("active", c === chip));
-          renderHome();
-        };
+      filterAll.addEventListener("click", () => {
+        currentFilter = "all";
+        filterAll.classList.add("active");
+        filterMine.classList.remove("active");
+        renderFeed();
       });
 
-      function updateStats() {
-        if (!currentUser) return;
-        const mine = posts.filter((p) => p.userId === currentUser.uid);
-        $("stat-posts").textContent = mine.length;
-        $("stat-likes").textContent = mine.reduce((s, p) => s + ((p.likedBy && p.likedBy.length) || 0), 0);
-        $("stat-downloads").textContent = mine.reduce((s, p) => s + (p.downloads || 0), 0);
-      }
+      filterMine.addEventListener("click", () => {
+        currentFilter = "mine";
+        filterMine.classList.add("active");
+        filterAll.classList.remove("active");
+        renderFeed();
+      });
 
-      // Photo Picker
-      function resetUpload() {
-        selectedPhotoDataUrl = "";
-        $("photo-input").value = "";
-        $("preview-img").removeAttribute("src");
-        $("upload-preview-wrap").classList.add("hidden");
-        $("dropzone").classList.remove("hidden");
-        $("upload-error").classList.add("hidden");
-      }
-
-      $("clear-media-btn").onclick = resetUpload;
-
-      $("photo-input").onchange = async (e) => {
-        const file = e.target.files && e.target.files[0];
+      // Photo Selection -> compress immediately in background
+      photoInput.addEventListener("change", async () => {
+        showBox(uploadError, "");
+        const file = photoInput.files && photoInput.files[0];
         if (!file) return;
-        $("upload-error").classList.add("hidden");
-        try {
-          const dataUrl = await compressPhotoForCloud(file);
-          selectedPhotoDataUrl = dataUrl;
-          $("preview-img").src = dataUrl;
-          $("dropzone").classList.add("hidden");
-          $("upload-preview-wrap").classList.remove("hidden");
-        } catch (ex) {
-          $("upload-error").textContent = ex.message || "Could not load photo.";
-          $("upload-error").classList.remove("hidden");
-        }
-      };
 
-      // Upload Photo to Cloud Firestore
-      $("upload-btn").onclick = async () => {
-        if (isUploading || !currentUser) return;
-        const err = $("upload-error");
-        err.classList.add("hidden");
-
-        const playerName = $("player-name").value.trim();
-        const desc = $("player-desc").value.trim();
-        const sport = $("sport-tag").value;
-
-        if (!selectedPhotoDataUrl) {
-          err.textContent = "Please tap Add Player Photo first.";
-          err.classList.remove("hidden");
+        if (!file.type || !file.type.startsWith("image/")) {
+          showBox(uploadError, "Please choose a valid photo.");
+          photoInput.value = "";
           return;
         }
-        if (playerName.length < 2) {
-          err.textContent = "Enter at least 2 characters for the player name.";
-          err.classList.remove("hidden");
+
+        const jobId = ++compressionJobId;
+        preparedDataUrl = "";
+        isCompressing = true;
+
+        pickZone.classList.add("hidden");
+        previewWrap.classList.remove("hidden");
+        sizeBadge.textContent = "Optimizing for fast upload…";
+
+        const instantPreviewUrl = URL.createObjectURL(file);
+        previewImg.onload = () => URL.revokeObjectURL(instantPreviewUrl);
+        previewImg.src = instantPreviewUrl;
+
+        try {
+          const dataUrl = await compressImageFast(file);
+          if (jobId !== compressionJobId) return;
+          preparedDataUrl = dataUrl;
+          sizeBadge.textContent = "Ready • " + dataUrlKb(dataUrl) + " KB (fast upload)";
+        } catch (err) {
+          if (jobId !== compressionJobId) return;
+          preparedDataUrl = "";
+          sizeBadge.textContent = "Could not prepare photo";
+          showBox(uploadError, err.message || "Could not process this photo.");
+        } finally {
+          if (jobId === compressionJobId) isCompressing = false;
+        }
+      });
+
+      function resetUploadForm() {
+        compressionJobId++;
+        preparedDataUrl = "";
+        isCompressing = false;
+        photoInput.value = "";
+        previewImg.removeAttribute("src");
+        captionInput.value = "";
+        pickZone.classList.remove("hidden");
+        previewWrap.classList.add("hidden");
+        showBox(uploadError, "");
+      }
+
+      // Publish Post
+      publishBtn.addEventListener("click", async () => {
+        if (isUploading || !currentUser) return;
+        showBox(uploadError, "");
+
+        if (isCompressing) {
+          showBox(uploadError, "Still preparing your photo — try again in a second.");
+          return;
+        }
+        if (!preparedDataUrl) {
+          showBox(uploadError, "Please choose a photo first.");
           return;
         }
 
         isUploading = true;
-        const btn = $("upload-btn");
-        btn.disabled = true;
-        btn.textContent = "Uploading to cloud...";
+        setButtonBusy(publishBtn, true, "Uploading...");
 
         try {
+          const caption = captionInput.value.trim();
+          const username = displayNameFromUser(currentUser);
+
           await db.collection("posts").add({
             userId: currentUser.uid,
-            authorHandle: currentHandle,
-            playerName,
-            desc,
-            sport,
-            imageDataUrl: selectedPhotoDataUrl,
-            fileName: (playerName.replace(/[^a-z0-9]+/gi, "_") || "player") + ".jpg",
+            username: username,
+            caption: caption,
+            imageDataUrl: preparedDataUrl,
             likedBy: [],
             downloads: 0,
             createdAt: firebase.firestore.FieldValue.serverTimestamp()
           });
 
-          resetUpload();
-          $("player-name").value = "";
-          $("player-desc").value = "";
-          showToast("Photo published to all phones!");
-          switchPage("home");
-        } catch (ex) {
-          err.textContent = ex.message || "Upload failed. Check Firestore rules and connection.";
-          err.classList.remove("hidden");
+          resetUploadForm();
+          showView("feed");
+          showToast("Photo posted!");
+        } catch (err) {
+          showBox(uploadError, err && err.message ? err.message : "Upload failed. Check your Firestore rules and connection.");
         } finally {
           isUploading = false;
-          btn.disabled = false;
-          btn.textContent = "Upload Photo";
+          setButtonBusy(publishBtn, false, "Post Photo");
         }
-      };
-
-      // Cloud Actions
-      async function toggleLike(post) {
-        if (!currentUser) return;
-        const liked = (post.likedBy || []).includes(currentUser.uid);
-        try {
-          await db.collection("posts").doc(post.id).update({
-            likedBy: liked
-              ? firebase.firestore.FieldValue.arrayRemove(currentUser.uid)
-              : firebase.firestore.FieldValue.arrayUnion(currentUser.uid)
-          });
-        } catch {
-          showToast("Could not update like.");
-        }
-      }
-
-      async function downloadPost(post) {
-        if (!post || !post.imageDataUrl) {
-          showToast("Photo not available.");
-          return;
-        }
-        const a = document.createElement("a");
-        a.href = post.imageDataUrl;
-        a.download = post.fileName || ("PlayerPost_" + post.id + ".jpg");
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        showToast("Photo downloaded!");
-        db.collection("posts").doc(post.id).update({
-          downloads: firebase.firestore.FieldValue.increment(1)
-        }).catch(() => {});
-      }
-
-      // Owner-only delete (enforced in UI, JS, and Firestore rules)
-      function askDelete(post) {
-        if (!currentUser || post.userId !== currentUser.uid) {
-          showToast("Only the owner can delete this photo.");
-          return;
-        }
-        pendingDeleteId = post.id;
-        $("delete-modal").classList.remove("hidden");
-      }
-
-      $("cancel-delete-btn").onclick = () => {
-        pendingDeleteId = null;
-        $("delete-modal").classList.add("hidden");
-      };
-
-      $("confirm-delete-btn").onclick = async () => {
-        const id = pendingDeleteId;
-        pendingDeleteId = null;
-        $("delete-modal").classList.add("hidden");
-        const post = posts.find((p) => p.id === id);
-        if (!post || !currentUser || post.userId !== currentUser.uid) {
-          showToast("Only the owner can delete this photo.");
-          return;
-        }
-        try {
-          await db.collection("posts").doc(id).delete();
-          showToast("Photo deleted for everyone.");
-        } catch {
-          showToast("Only the owner can delete this photo.");
-        }
-      };
-
-      // Share App List Sheet
-      function openShareSheet(post) {
-        activeSharePost = post;
-        $("share-title").textContent = "Share " + post.playerName;
-        $("share-modal").classList.remove("hidden");
-      }
-
-      function closeShareSheet() {
-        $("share-modal").classList.add("hidden");
-        activeSharePost = null;
-      }
-
-      $("close-share-btn").onclick = closeShareSheet;
-      $("cancel-share-btn").onclick = closeShareSheet;
-      $("share-modal").onclick = (e) => {
-        if (e.target === $("share-modal")) closeShareSheet();
-      };
-
-      document.querySelectorAll(".share-option").forEach((opt) => {
-        opt.onclick = async () => {
-          const post = activeSharePost;
-          if (!post) return;
-          const app = opt.dataset.share;
-          const text = post.playerName + " (" + post.sport + ")" + (post.desc ? " - " + post.desc : "") + " #PlayerPost";
-          const enc = encodeURIComponent(text);
-          const urlEnc = encodeURIComponent(window.location.href);
-
-          closeShareSheet();
-
-          if (app === "telegram") {
-            window.open("https://t.me/share/url?url=" + urlEnc + "&text=" + enc, "_blank");
-          } else if (app === "whatsapp") {
-            window.open("https://wa.me/?text=" + enc, "_blank");
-          } else if (app === "facebook") {
-            window.open("https://www.facebook.com/sharer/sharer.php?u=" + urlEnc + "&quote=" + enc, "_blank");
-          } else if (app === "x") {
-            window.open("https://twitter.com/intent/tweet?text=" + enc, "_blank");
-          } else if (app === "sms") {
-            window.location.href = "sms:?&body=" + enc;
-          } else if (app === "email") {
-            window.location.href = "mailto:?subject=" + encodeURIComponent(post.playerName + " - PlayerPost") + "&body=" + enc;
-          } else if (app === "instagram" || app === "more") {
-            if (navigator.share) {
-              try {
-                const file = dataUrlToFile(post.imageDataUrl, post.fileName || "player.jpg");
-                if (navigator.canShare && navigator.canShare({ files: [file] })) {
-                  await navigator.share({ title: post.playerName, text, files: [file] });
-                  return;
-                }
-                await navigator.share({ title: post.playerName, text });
-                return;
-              } catch {}
-            }
-            if (app === "instagram") {
-              downloadPost(post);
-              showToast("Photo saved! Open Instagram to post it.");
-              setTimeout(() => { window.location.href = "instagram://app"; }, 500);
-            } else {
-              showToast("Pick Telegram, WhatsApp, or another app above.");
-            }
-          }
-        };
       });
 
-      // Render Feed
-      function renderHome() {
-        const feed = $("home-feed");
-        feed.innerHTML = "";
-        const list = posts.filter((p) =>
-          currentFilter === "mine" ? currentUser && p.userId === currentUser.uid : true
-        );
+      // Real-time Feed
+      function startFeedListener() {
+        stopFeedListener();
+        feedList.innerHTML = '<div class="empty-state"><h3>Loading photos…</h3></div>';
 
-        if (!list.length) {
-          feed.innerHTML =
-            '<div class="empty-state"><h3>No player photos yet</h3><p>Tap Upload to share the first photo with everyone.</p></div>';
+        unsubscribeFeed = db.collection("posts")
+          .orderBy("createdAt", "desc")
+          .limit(FEED_LIMIT)
+          .onSnapshot(
+            (snapshot) => {
+              showBox(feedError, "");
+              allPosts = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+              renderFeed();
+            },
+            (err) => {
+              showBox(feedError, err && err.message ? err.message : "Could not load posts.");
+              feedList.innerHTML = "";
+            }
+          );
+      }
+
+      function stopFeedListener() {
+        if (unsubscribeFeed) {
+          unsubscribeFeed();
+          unsubscribeFeed = null;
+        }
+      }
+
+      function renderFeed() {
+        const uid = currentUser ? currentUser.uid : "";
+        const posts = currentFilter === "mine"
+          ? allPosts.filter((p) => p.userId === uid)
+          : allPosts;
+
+        if (!posts.length) {
+          feedList.innerHTML = `
+            <div class="empty-state">
+              <h3>${currentFilter === "mine" ? "You haven't posted yet" : "No photos yet"}</h3>
+              <p>${currentFilter === "mine" ? "Tap Post Photo below to share your first player picture." : "Be the first to share a player photo!"}</p>
+            </div>
+          `;
           return;
         }
 
-        list.forEach((post) => {
-          const isOwner = currentUser && post.userId === currentUser.uid;
-          const likedBy = post.likedBy || [];
-          const isLiked = currentUser && likedBy.includes(currentUser.uid);
+        feedList.innerHTML = posts.map((post) => {
+          const likedBy = Array.isArray(post.likedBy) ? post.likedBy : [];
+          const isLiked = likedBy.includes(uid);
+          const isOwner = post.userId === uid;
+          const downloads = Number(post.downloads || 0);
+          const username = escapeHtml(post.username || "player");
+          const initial = escapeHtml((post.username || "P").charAt(0).toUpperCase());
+          const captionHtml = post.caption
+            ? `<div class="post-caption">${escapeHtml(post.caption)}</div>`
+            : "";
+          const imgSrc = typeof post.imageDataUrl === "string" && post.imageDataUrl.startsWith("data:image/")
+            ? post.imageDataUrl
+            : "";
 
-          const card = document.createElement("article");
-          card.className = "post-card";
+          return `
+            <article class="card" data-post-id="${escapeHtml(post.id)}">
+              <div class="post-header">
+                <div class="author">
+                  <div class="avatar">${initial}</div>
+                  <div class="author-meta">
+                    <div class="author-name">@${username}</div>
+                    <div class="post-time">${escapeHtml(formatTime(post.createdAt))}</div>
+                  </div>
+                </div>
+                <span class="photo-badge">PHOTO</span>
+              </div>
 
-          const head = document.createElement("div");
-          head.className = "post-head";
-          head.innerHTML =
-            '<div class="post-avatar">' + initials(post.authorHandle) + "</div>" +
-            '<div class="post-author"><strong>@' + escapeHtml(post.authorHandle || "player") + "</strong><span>" + timeAgo(post.createdAt) + "</span></div>" +
-            '<span class="sport-pill">' + escapeHtml(post.sport || "Other") + "</span>";
-          card.appendChild(head);
+              ${imgSrc ? `<div class="post-media"><img src="${imgSrc}" alt="Player photo by ${username}" loading="lazy" decoding="async" /></div>` : ""}
 
-          const frame = document.createElement("div");
-          frame.className = "media-frame";
-          const img = document.createElement("img");
-          img.alt = post.playerName || "Player photo";
-          img.src = post.imageDataUrl || "";
-          frame.appendChild(img);
-          const badge = document.createElement("span");
-          badge.className = "photo-badge";
-          badge.textContent = "PHOTO";
-          frame.appendChild(badge);
-          card.appendChild(frame);
+              ${captionHtml}
 
-          const info = document.createElement("div");
-          info.className = "post-info";
-          info.innerHTML =
-            "<h3>" + escapeHtml(post.playerName) + "</h3>" +
-            (post.desc ? "<p>" + escapeHtml(post.desc) + "</p>" : "");
-          card.appendChild(info);
+              <div class="post-actions">
+                <div class="actions-left">
+                  <button type="button" class="action-btn ${isLiked ? "liked" : ""}" data-action="like" data-id="${escapeHtml(post.id)}">
+                    ${isLiked ? "♥" : "♡"} <span>${likedBy.length}</span>
+                  </button>
+                  <button type="button" class="action-btn" data-action="share" data-id="${escapeHtml(post.id)}">
+                    Share
+                  </button>
+                  <button type="button" class="action-btn" data-action="download" data-id="${escapeHtml(post.id)}">
+                    Save <span>${downloads > 0 ? downloads : ""}</span>
+                  </button>
+                </div>
+                ${isOwner ? `<button type="button" class="action-btn delete" data-action="delete" data-id="${escapeHtml(post.id)}">Delete</button>` : ""}
+              </div>
+            </article>
+          `;
+        }).join("");
+      }
 
-          const actions = document.createElement("div");
-          actions.className = "post-actions";
+      // Feed button actions
+      feedList.addEventListener("click", async (e) => {
+        const btn = e.target.closest("button[data-action]");
+        if (!btn || !currentUser) return;
 
-          const left = document.createElement("div");
-          left.className = "action-group";
+        const action = btn.dataset.action;
+        const postId = btn.dataset.id;
+        const post = allPosts.find((p) => p.id === postId);
+        if (!post) return;
 
-          const likeBtn = document.createElement("button");
-          likeBtn.type = "button";
-          likeBtn.className = "icon-btn" + (isLiked ? " liked" : "");
-          likeBtn.innerHTML = (isLiked ? "&#9829; " : "&#9825; ") + likedBy.length;
-          likeBtn.onclick = () => toggleLike(post);
-          left.appendChild(likeBtn);
+        if (action === "like") {
+          const likedBy = Array.isArray(post.likedBy) ? post.likedBy : [];
+          const alreadyLiked = likedBy.includes(currentUser.uid);
+          try {
+            await db.collection("posts").doc(postId).update({
+              likedBy: alreadyLiked
+                ? firebase.firestore.FieldValue.arrayRemove(currentUser.uid)
+                : firebase.firestore.FieldValue.arrayUnion(currentUser.uid)
+            });
+          } catch (err) {
+            showToast("Could not update like.");
+          }
+          return;
+        }
 
-          const shareBtn = document.createElement("button");
-          shareBtn.type = "button";
-          shareBtn.className = "icon-btn";
-          shareBtn.textContent = "Share";
-          shareBtn.onclick = () => openShareSheet(post);
-          left.appendChild(shareBtn);
+        if (action === "download") {
+          downloadPostPhoto(post);
+          return;
+        }
 
-          if (isOwner) {
-            const delBtn = document.createElement("button");
-            delBtn.type = "button";
-            delBtn.className = "icon-btn danger";
-            delBtn.textContent = "Delete";
-            delBtn.onclick = () => askDelete(post);
-            left.appendChild(delBtn);
+        if (action === "share") {
+          activeSharePost = post;
+          shareModal.classList.remove("hidden");
+          return;
+        }
+
+        if (action === "delete") {
+          if (post.userId !== currentUser.uid) {
+            showToast("You can only delete your own photos.");
+            return;
+          }
+          pendingDeletePost = post;
+          deleteModal.classList.remove("hidden");
+        }
+      });
+
+      async function downloadPostPhoto(post) {
+        if (!post || !post.imageDataUrl) return;
+        try {
+          const file = dataUrlToFile(post.imageDataUrl, "playerpost-" + post.id + ".jpg");
+          const url = URL.createObjectURL(file);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = file.name;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1500);
+          showToast("Photo saved!");
+
+          await db.collection("posts").doc(post.id).update({
+            downloads: firebase.firestore.FieldValue.increment(1)
+          });
+        } catch (err) {
+          showToast("Could not save photo.");
+        }
+      }
+
+      // Share Modal
+      closeShareBtn.addEventListener("click", () => {
+        shareModal.classList.add("hidden");
+        activeSharePost = null;
+      });
+
+      shareModal.addEventListener("click", (e) => {
+        if (e.target === shareModal) {
+          shareModal.classList.add("hidden");
+          activeSharePost = null;
+        }
+      });
+
+      shareModal.querySelectorAll("[data-share]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const post = activeSharePost;
+          if (!post) return;
+          const target = btn.dataset.share;
+          const shareText = (post.caption ? post.caption + "\n" : "") + "Shared via PlayerPost: " + location.href;
+          const pageUrl = location.href;
+
+          shareModal.classList.add("hidden");
+          activeSharePost = null;
+
+          if (target === "more" || target === "instagram") {
+            try {
+              const file = dataUrlToFile(post.imageDataUrl, "playerpost-" + post.id + ".jpg");
+              if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                await navigator.share({
+                  files: [file],
+                  title: "PlayerPost",
+                  text: shareText
+                });
+                return;
+              }
+            } catch (err) {
+              if (err && err.name === "AbortError") return;
+            }
+            if (target === "instagram") {
+              downloadPostPhoto(post);
+              showToast("Photo saved — opening Instagram to post!");
+              window.open("https://www.instagram.com/", "_blank");
+              return;
+            }
+            if (navigator.share) {
+              try {
+                await navigator.share({ title: "PlayerPost", text: shareText, url: pageUrl });
+                return;
+              } catch (_) { return; }
+            }
+            showToast("Sharing isn't supported in this browser.");
+            return;
           }
 
-          const dlBtn = document.createElement("button");
-          dlBtn.type = "button";
-          dlBtn.className = "btn btn-soft";
-          dlBtn.style.minHeight = "40px";
-          dlBtn.textContent = "Download";
-          dlBtn.onclick = () => downloadPost(post);
+          let url = "";
+          if (target === "telegram") {
+            url = "https://t.me/share/url?url=" + encodeURIComponent(pageUrl) + "&text=" + encodeURIComponent(post.caption || "Check this photo on PlayerPost");
+          } else if (target === "whatsapp") {
+            url = "https://wa.me/?text=" + encodeURIComponent(shareText);
+          } else if (target === "facebook") {
+            url = "https://www.facebook.com/sharer/sharer.php?u=" + encodeURIComponent(pageUrl) + "&quote=" + encodeURIComponent(shareText);
+          } else if (target === "x") {
+            url = "https://twitter.com/intent/tweet?text=" + encodeURIComponent(shareText);
+          } else if (target === "sms") {
+            url = "sms:?body=" + encodeURIComponent(shareText);
+          } else if (target === "email") {
+            url = "mailto:?subject=" + encodeURIComponent("PlayerPost Photo") + "&body=" + encodeURIComponent(shareText);
+          }
 
-          actions.appendChild(left);
-          actions.appendChild(dlBtn);
-          card.appendChild(actions);
-          feed.appendChild(card);
+          if (url) window.open(url, "_blank");
         });
-      }
+      });
 
-      function escapeHtml(s) {
-        return String(s || "")
-          .replace(/&/g, "&amp;")
-          .replace(/</g, "&lt;")
-          .replace(/>/g, "&gt;")
-          .replace(/"/g, "&quot;");
-      }
+      // Delete Modal
+      cancelDeleteBtn.addEventListener("click", () => {
+        deleteModal.classList.add("hidden");
+        pendingDeletePost = null;
+      });
 
-      function timeAgo(ts) {
-        let ms = Date.now();
-        if (ts && typeof ts.toMillis === "function") ms = ts.toMillis();
-        else if (typeof ts === "number") ms = ts;
-        const diff = Math.max(0, Math.floor((Date.now() - ms) / 1000));
-        if (diff < 60) return "Just now";
-        if (diff < 3600) return Math.floor(diff / 60) + "m ago";
-        if (diff < 86400) return Math.floor(diff / 3600) + "h ago";
-        return Math.floor(diff / 86400) + "d ago";
-      }
+      deleteModal.addEventListener("click", (e) => {
+        if (e.target === deleteModal) {
+          deleteModal.classList.add("hidden");
+          pendingDeletePost = null;
+        }
+      });
+
+      confirmDeleteBtn.addEventListener("click", async () => {
+        const post = pendingDeletePost;
+        if (!post || !currentUser || post.userId !== currentUser.uid) {
+          deleteModal.classList.add("hidden");
+          pendingDeletePost = null;
+          return;
+        }
+
+        setButtonBusy(confirmDeleteBtn, true, "Deleting...");
+        try {
+          await db.collection("posts").doc(post.id).delete();
+          showToast("Photo deleted.");
+        } catch (err) {
+          showToast("Could not delete photo.");
+        } finally {
+          setButtonBusy(confirmDeleteBtn, false, "Delete");
+          deleteModal.classList.add("hidden");
+          pendingDeletePost = null;
+        }
+      });
+
+      // Auth state listener
+      auth.onAuthStateChanged((user) => {
+        currentUser = user;
+        if (user) {
+          authScreen.classList.add("hidden");
+          appScreen.classList.remove("hidden");
+          userChip.textContent = "@" + displayNameFromUser(user);
+          showView("feed");
+          startFeedListener();
+        } else {
+          stopFeedListener();
+          allPosts = [];
+          feedList.innerHTML = "";
+          resetUploadForm();
+          appScreen.classList.add("hidden");
+          authScreen.classList.remove("hidden");
+        }
+      });
     })();
   </script>
 </body>
